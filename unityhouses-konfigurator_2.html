@@ -1,0 +1,964 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>UnityHouses — Konfigurátor</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet" />
+<style>
+  :root{
+    --bg:#0f1115;
+    --panel:#16181dE6;
+    --panel-solid:#16181d;
+    --line:#2b2f37;
+    --line-soft:#23262d;
+    --brass:#d6a24a;
+    --brass-lite:#e8be7e;
+    --text:#ece9e2;
+    --muted:#9a978f;
+    --muted-2:#6f6d67;
+    --good:#7fb069;
+    --warn:#d98a6a;
+    --shadow:0 18px 50px -22px rgba(0,0,0,.75);
+    --r:14px;
+    --sans:'Space Grotesk',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;
+    --mono:'JetBrains Mono',ui-monospace,SFMono-Regular,Menlo,monospace;
+  }
+  *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;}
+  html,body{height:100%;overflow:hidden;background:var(--bg);color:var(--text);font-family:var(--sans);}
+  #app{position:fixed;inset:0;}
+  canvas{display:block;touch-action:none;}
+  button{font-family:inherit;color:inherit;cursor:pointer;border:none;background:none;}
+  input{font-family:inherit;}
+  ::-webkit-scrollbar{width:8px;height:8px;}
+  ::-webkit-scrollbar-thumb{background:#2f333b;border-radius:8px;}
+
+  /* TOP BAR */
+  .topbar{position:absolute;top:0;left:0;right:0;height:58px;z-index:30;display:flex;align-items:center;justify-content:space-between;padding:0 18px;background:linear-gradient(180deg,rgba(15,17,21,.92),rgba(15,17,21,0));pointer-events:none;}
+  .brand{display:flex;align-items:center;gap:11px;pointer-events:auto;}
+  .brand .glyph{width:30px;height:30px;border:1.5px solid var(--brass);border-radius:7px;display:grid;place-items:center;color:var(--brass);}
+  .brand .name{font-weight:600;letter-spacing:.16em;font-size:14px;text-transform:uppercase;}
+  .brand .name b{color:var(--brass);font-weight:700;}
+  .brand .sub{font-size:10.5px;color:var(--muted);letter-spacing:.22em;text-transform:uppercase;margin-top:1px;}
+  .top-actions{display:flex;gap:8px;pointer-events:auto;}
+  .pill{display:flex;align-items:center;gap:7px;height:34px;padding:0 13px;border-radius:9px;border:1px solid var(--line);background:var(--panel);backdrop-filter:blur(10px);font-size:12px;color:var(--text);font-weight:500;letter-spacing:.02em;transition:.15s;}
+  .pill:hover{border-color:var(--brass);color:var(--brass-lite);}
+  .pill svg{width:14px;height:14px;}
+
+  /* VIEW POPOVER */
+  .viewpop{position:absolute;top:54px;right:14px;z-index:40;width:252px;background:var(--panel-solid);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow);padding:6px 8px;opacity:0;transform:translateY(-8px);pointer-events:none;transition:.16s;}
+  .viewpop.open{opacity:1;transform:translateY(0);pointer-events:auto;}
+  .vp-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 8px;border-bottom:1px solid var(--line-soft);}
+  .vp-row:last-child{border-bottom:none;}
+  .vp-lbl{font-size:12px;color:var(--muted);}
+  .seg{display:flex;background:#0f1115;border:1px solid var(--line);border-radius:8px;overflow:hidden;}
+  .seg button{padding:6px 10px;font-size:11px;color:var(--muted);transition:.13s;}
+  .seg button.on{background:#211d14;color:var(--brass-lite);}
+  input[type=range]{-webkit-appearance:none;appearance:none;width:108px;height:4px;border-radius:4px;background:#2b2f37;outline:none;}
+  input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:14px;border-radius:50%;background:var(--brass);cursor:pointer;}
+  input[type=range]::-moz-range-thumb{width:14px;height:14px;border:none;border-radius:50%;background:var(--brass);cursor:pointer;}
+  .sw{position:relative;display:inline-block;width:38px;height:21px;}
+  .sw input{opacity:0;width:0;height:0;}
+  .sw span{position:absolute;inset:0;background:#2b2f37;border-radius:21px;transition:.16s;}
+  .sw span:before{content:"";position:absolute;width:15px;height:15px;left:3px;top:3px;background:#fff;border-radius:50%;transition:.16s;}
+  .sw input:checked + span{background:var(--brass);}
+  .sw input:checked + span:before{transform:translateX(17px);}
+
+  /* LEFT RAIL */
+  .rail{position:absolute;left:14px;top:50%;transform:translateY(-50%);z-index:25;background:var(--panel);backdrop-filter:blur(14px);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--shadow);padding:8px;display:flex;flex-direction:column;gap:3px;max-height:88vh;overflow:auto;}
+  .rail .cat{font-size:9.5px;letter-spacing:.18em;color:var(--muted-2);text-transform:uppercase;padding:9px 9px 4px;}
+  .tool{display:flex;align-items:center;gap:10px;width:178px;padding:9px 10px;border-radius:9px;font-size:12.5px;font-weight:500;color:var(--text);border:1px solid transparent;transition:.13s;text-align:left;}
+  .tool:hover{background:#1c1f26;}
+  .tool.active{background:#211d14;border-color:var(--brass);color:var(--brass-lite);}
+  .tool .ic{width:18px;height:18px;flex:0 0 18px;color:var(--muted);transition:.13s;}
+  .tool:hover .ic,.tool.active .ic{color:var(--brass);}
+  .tool .px{margin-left:auto;font-family:var(--mono);font-size:9.5px;color:var(--muted-2);}
+  .tool.active .px{color:var(--brass);}
+  .tool.danger.active{background:#2a1714;border-color:var(--warn);color:#f0b9a4;}
+  .tool.danger.active .ic{color:var(--warn);}
+
+  /* RIGHT LEDGER */
+  .ledger{position:absolute;right:14px;top:70px;bottom:18px;width:300px;z-index:25;background:var(--panel);backdrop-filter:blur(14px);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--shadow);display:flex;flex-direction:column;overflow:hidden;}
+  .ledger-head{padding:14px 16px 12px;border-bottom:1px solid var(--line);display:flex;align-items:baseline;justify-content:space-between;}
+  .ledger-head h2{font-size:12px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;}
+  .ledger-head .tag{font-family:var(--mono);font-size:9px;color:var(--brass);border:1px solid var(--brass);border-radius:5px;padding:2px 6px;letter-spacing:.08em;transform:rotate(-1.5deg);opacity:.85;}
+  .items{flex:1;overflow-y:auto;padding:6px 0;}
+  .item{display:grid;grid-template-columns:1fr auto;gap:2px 10px;padding:9px 16px;border-bottom:1px solid var(--line-soft);align-items:center;}
+  .item .nm{font-size:12.5px;font-weight:500;}
+  .item .qt{font-family:var(--mono);font-size:10px;color:var(--muted);}
+  .item .pr{font-family:var(--mono);font-size:12.5px;color:var(--text);text-align:right;white-space:nowrap;}
+  .item.free .pr{color:var(--muted-2);font-style:italic;}
+  .item .dot{display:inline-block;width:7px;height:7px;border-radius:2px;margin-right:7px;vertical-align:1px;}
+  .empty{padding:34px 22px;text-align:center;color:var(--muted-2);font-size:12.5px;line-height:1.7;}
+  .empty svg{width:30px;height:30px;opacity:.4;margin-bottom:10px;}
+  .ledger-foot{border-top:1px solid var(--line);padding:13px 16px 14px;background:#13151a;}
+  .total-row{display:flex;align-items:baseline;justify-content:space-between;}
+  .total-row .lbl{font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);}
+  .total-row .val{font-family:var(--mono);font-size:23px;font-weight:700;color:var(--brass-lite);letter-spacing:-.01em;}
+  .total-sub{display:flex;align-items:baseline;justify-content:space-between;font-family:var(--mono);font-size:11px;color:var(--muted-2);margin-top:3px;}
+  .total-sub b{color:var(--text);font-weight:500;}
+  .note{font-size:10px;color:var(--muted-2);line-height:1.55;margin:9px 0 12px;}
+  .cta{width:100%;height:42px;border-radius:10px;background:var(--brass);color:#1a140a;font-weight:700;font-size:13px;letter-spacing:.02em;display:flex;align-items:center;justify-content:center;gap:9px;transition:.15s;}
+  .cta:hover{background:var(--brass-lite);}
+  .cta svg{width:16px;height:16px;}
+
+  /* SELECTION / INSPECTOR */
+  .selcard{position:absolute;left:50%;bottom:18px;transform:translateX(-50%) translateY(14px);z-index:26;opacity:0;pointer-events:none;transition:.18s;background:var(--panel-solid);border:1px solid var(--brass);border-radius:12px;box-shadow:var(--shadow);min-width:300px;max-width:620px;overflow:hidden;}
+  .selcard.show{opacity:1;pointer-events:auto;transform:translateX(-50%) translateY(0);}
+  .sel-head{display:flex;align-items:center;gap:12px;padding:10px 10px 10px 15px;}
+  .sel-head .si{font-size:13px;font-weight:600;}
+  .sel-head .si small{display:block;font-family:var(--mono);font-size:10px;font-weight:400;color:var(--muted);margin-top:2px;}
+  .sel-acts{display:flex;gap:8px;margin-left:auto;}
+  .sbtn{display:flex;align-items:center;gap:6px;height:32px;padding:0 12px;border-radius:8px;border:1px solid var(--line);font-size:12px;font-weight:500;color:var(--text);transition:.13s;}
+  .sbtn:hover{border-color:var(--brass);color:var(--brass-lite);}
+  .sbtn.del:hover{border-color:var(--warn);color:#f0b9a4;}
+  .sbtn svg{width:14px;height:14px;}
+  .sel-body{border-top:1px solid var(--line-soft);padding:12px 15px 14px;display:none;}
+  .sel-body.show{display:block;}
+  .sb-lbl{font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted-2);margin-bottom:9px;}
+  .eqgrid{display:grid;grid-template-columns:1fr 1fr;gap:6px;}
+  .eq{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;font-size:11.5px;color:var(--text);transition:.13s;text-align:left;}
+  .eq small{font-family:var(--mono);font-size:9.5px;color:var(--muted);}
+  .eq:hover{background:#1c1f26;}
+  .eq.on{border-color:var(--brass);background:#211d14;color:var(--brass-lite);}
+  .eq.on small{color:var(--brass);}
+  .sb-sum{margin-top:11px;font-family:var(--mono);font-size:11px;color:var(--muted);line-height:1.5;}
+  .sb-sum b{color:var(--brass-lite);}
+  .steps{display:flex;gap:14px;}
+  .step{flex:1;}
+  .step .stl{font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted-2);margin-bottom:7px;}
+  .stepper{display:flex;align-items:center;border:1px solid var(--line);border-radius:8px;overflow:hidden;}
+  .stepper button{width:32px;height:36px;font-size:17px;color:var(--muted);}
+  .stepper button:hover{color:var(--brass);background:#1c1f26;}
+  .stepper input{flex:1;width:100%;height:36px;background:none;border:none;text-align:center;color:var(--text);font-family:var(--mono);font-size:13px;}
+  .stepper input:focus{outline:none;color:var(--brass-lite);}
+
+  /* HINT */
+  .hint{position:absolute;left:50%;bottom:18px;transform:translateX(-50%);z-index:20;background:rgba(15,17,21,.78);backdrop-filter:blur(8px);border:1px solid var(--line-soft);border-radius:999px;padding:7px 17px;font-size:11.5px;color:var(--muted);display:flex;align-items:center;gap:9px;letter-spacing:.01em;max-width:90vw;transition:.2s;}
+  .hint.hide{opacity:0;}
+  .hint .kbd{font-family:var(--mono);font-size:9.5px;color:var(--brass);border:1px solid var(--line);border-radius:4px;padding:1px 5px;}
+
+  /* INTRO */
+  .scrim{position:absolute;inset:0;z-index:60;background:rgba(8,9,12,.72);backdrop-filter:blur(6px);display:grid;place-items:center;transition:.3s;padding:20px;}
+  .scrim.gone{opacity:0;pointer-events:none;}
+  .intro{width:min(470px,94vw);background:var(--panel-solid);border:1px solid var(--line);border-radius:18px;box-shadow:var(--shadow);overflow:hidden;}
+  .intro-top{padding:24px 26px 18px;border-bottom:1px solid var(--line);}
+  .intro-top .ey{font-family:var(--mono);font-size:10px;letter-spacing:.2em;color:var(--brass);text-transform:uppercase;}
+  .intro-top h1{font-size:22px;font-weight:600;margin:8px 0 6px;letter-spacing:-.01em;}
+  .intro-top p{font-size:13px;color:var(--muted);line-height:1.6;}
+  .intro-body{padding:18px 26px 22px;}
+  .guide{display:flex;gap:13px;align-items:flex-start;padding:7px 0;}
+  .guide .gi{width:30px;height:30px;flex:0 0 30px;border:1px solid var(--line);border-radius:8px;display:grid;place-items:center;color:var(--brass);}
+  .guide .gi svg{width:15px;height:15px;}
+  .guide .gt{font-size:12.5px;line-height:1.5;}
+  .guide .gt b{font-weight:600;}
+  .guide .gt span{color:var(--muted);}
+  .intro .cta{margin-top:16px;}
+  .disclaim{font-size:10.5px;color:var(--muted-2);line-height:1.5;margin-top:13px;text-align:center;}
+
+  .ledger-toggle{display:none;}
+
+  @media (max-width:900px){
+    .rail{flex-direction:row;left:50%;top:auto;bottom:14px;transform:translateX(-50%);max-width:96vw;overflow-x:auto;align-items:center;}
+    .rail .cat{display:none;}
+    .tool{width:auto;flex-direction:column;gap:4px;padding:8px 9px;font-size:9px;}
+    .tool .px{display:none;}
+    .ledger{top:64px;bottom:auto;max-height:44vh;width:min(300px,92vw);right:10px;transition:.25s;}
+    .ledger.hidden{transform:translateX(115%);}
+    .ledger-toggle{display:flex;position:absolute;right:12px;top:64px;z-index:26;}
+    .selcard{bottom:96px;max-width:94vw;}
+    .hint{display:none;}
+    .viewpop{right:10px;}
+  }
+</style>
+</head>
+<body>
+<div id="app"></div>
+
+<div class="topbar">
+  <div class="brand">
+    <div class="glyph"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-7 9 7"/><path d="M5 10v9h14v-9"/></svg></div>
+    <div>
+      <div class="name">UNITY<b>HOUSES</b></div>
+      <div class="sub">Konfigurátor &amp; rozpočet</div>
+    </div>
+  </div>
+  <div class="top-actions">
+    <button class="pill" id="viewBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z"/></svg>Zobrazení</button>
+    <button class="pill" id="btnShot"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>Vyfotit</button>
+    <button class="pill" id="btnClear"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/></svg>Vyčistit</button>
+  </div>
+</div>
+
+<div class="viewpop" id="viewpop">
+  <div class="vp-row"><span class="vp-lbl">Styl</span><div class="seg" id="styleSeg"><button data-style="tex" class="on">Textury</button><button data-style="white">Bílý model</button></div></div>
+  <div class="vp-row"><span class="vp-lbl">Intenzita světla</span><input type="range" id="lightSlider" min="40" max="160" value="100"></div>
+  <div class="vp-row"><span class="vp-lbl">Mřížka</span><label class="sw"><input type="checkbox" id="gridToggle" checked><span></span></label></div>
+  <div class="vp-row"><span class="vp-lbl">Stíny</span><label class="sw"><input type="checkbox" id="shadowToggle" checked><span></span></label></div>
+</div>
+
+<div class="rail" id="rail">
+  <div class="cat">Nástroj</div>
+  <button class="tool active" data-tool="select"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3l7.5 18 2.3-7.2L20 11z"/></svg></span>Výběr &amp; přesun</button>
+
+  <div class="cat">Domy UnityHouses</div>
+  <button class="tool" data-tool="mini"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-7 9 7"/><path d="M5 10v9h14v-9"/></svg></span>Unity Mini<span class="px" data-px="mini"></span></button>
+  <button class="tool" data-tool="one"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-7 9 7"/><path d="M5 10v9h14v-9"/><path d="M9 19v-5h6v5"/></svg></span>Unity One<span class="px" data-px="one"></span></button>
+  <button class="tool" data-tool="plus"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 11l10-7 10 7"/><path d="M4 10v9h16v-9"/><path d="M8 19v-6h8v6"/></svg></span>Unity Plus<span class="px" data-px="plus"></span></button>
+
+  <div class="cat">Plochy &amp; exteriér</div>
+  <button class="tool" data-tool="terrace"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="1"/><path d="M3 9h18M3 13h18M3 17h18"/></svg></span>Terasa<span class="px" data-px="terrace"></span></button>
+  <button class="tool" data-tool="paving"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="1"/><path d="M3 9h18M9 3v18M15 9v12"/></svg></span>Zpevněná plocha<span class="px" data-px="paving"></span></button>
+  <button class="tool" data-tool="pergola"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h16"/><path d="M5 8v12M19 8v12"/><path d="M4 8l2-3h12l2 3"/><path d="M8 8v4M12 8v4M16 8v4"/></svg></span>Přístřešek<span class="px" data-px="pergola"></span></button>
+  <button class="tool" data-tool="plot"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 20V8M9 20V8M15 20V8M21 20V8"/><path d="M2 12h20M2 16h20"/><path d="M3 8l3-3M9 8l3-3M15 8l3-3M21 8l1-1"/></svg></span>Plot<span class="px" data-px="plot"></span></button>
+
+  <div class="cat">Doplňky &amp; měřítko</div>
+  <button class="tool" data-tool="car"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 16l1.5-5h11L19 16"/><path d="M3 16h18v3h-2v-1H5v1H3z"/><circle cx="7.5" cy="16.5" r="1.5"/><circle cx="16.5" cy="16.5" r="1.5"/></svg></span>Auto (EV)<span class="px" data-px="car"></span></button>
+  <button class="tool" data-tool="moto"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="5.5" cy="16" r="3"/><circle cx="18.5" cy="16" r="3"/><path d="M5.5 16l3-6h5l2 3M14 10l3-1M8.5 10h6"/></svg></span>Motorka<span class="px" data-px="moto"></span></button>
+  <button class="tool" data-tool="tree"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2L7 9h3l-4 6h5v5h2v-5h5l-4-6h3z"/></svg></span>Strom<span class="px" data-px="tree"></span></button>
+  <button class="tool" data-tool="zelen"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22c0-6 4-9 8-10-1 5-4 8-8 8"/><path d="M12 22c0-6-4-9-8-10 1 5 4 8 8 8"/><path d="M12 22V8"/></svg></span>Zeleň / keře<span class="px" data-px="zelen"></span></button>
+
+  <div class="cat">&nbsp;</div>
+  <button class="tool danger" data-tool="delete"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v5M14 11v5"/></svg></span>Bourat (smazat)</button>
+</div>
+
+<button class="pill ledger-toggle" id="ledgerToggle"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M3 12h18M3 18h18"/></svg>Rozpočet</button>
+
+<div class="ledger" id="ledger">
+  <div class="ledger-head"><h2>Výkaz výměr</h2><span class="tag">orientační</span></div>
+  <div class="items" id="items"></div>
+  <div class="ledger-foot">
+    <div class="total-row"><span class="lbl">Cena bez DPH</span><span class="val" id="totalNet">0 Kč</span></div>
+    <div class="total-sub"><span id="vatLine">DPH 21 %: 0 Kč</span><span>s DPH: <b id="totalGross">0 Kč</b></span></div>
+    <div class="note">Orientační kalkulace pro představu — bez dopravy, přípojek a základů. Závaznou nabídku zpracuje Unity Craft individuálně.</div>
+    <button class="cta" id="btnQuote"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h16v12H7l-3 3z"/></svg>Nezávazně poptat tuto sestavu</button>
+  </div>
+</div>
+
+<div class="selcard" id="selcard">
+  <div class="sel-head">
+    <div class="si"><span id="selName">—</span><small id="selMeta"></small></div>
+    <div class="sel-acts">
+      <button class="sbtn" id="selRotate"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-3-6.7"/><path d="M21 4v5h-5"/></svg>Otočit</button>
+      <button class="sbtn del" id="selDelete"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6l-1 14H6L5 6"/><path d="M8 6V4h8v2"/></svg>Smazat</button>
+    </div>
+  </div>
+  <div class="sel-body" id="selBody"></div>
+</div>
+
+<div class="hint" id="hint"><span class="kbd">táhni</span> otáčení &nbsp;·&nbsp; <span class="kbd">kolečko</span> přiblížení &nbsp;·&nbsp; <span class="kbd">pravé tl.</span> posun</div>
+
+<div class="scrim" id="scrim">
+  <div class="intro">
+    <div class="intro-top">
+      <div class="ey">Postav si svůj pozemek</div>
+      <h1>Navrhni domek, spočítej cenu</h1>
+      <p>Rozmísti modulární domy UnityHouses, dokresli terasu a přístřešek, přidej auto pro měřítko — a hned vidíš orientační rozpočet včetně DPH.</p>
+    </div>
+    <div class="intro-body">
+      <div class="guide"><div class="gi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3v18M9 9l12-6v18l-12-6"/></svg></div><div class="gt"><b>Vyber nástroj vlevo</b> <span>a klikni do plochy — objekt se umístí.</span></div></div>
+      <div class="guide"><div class="gi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="1" stroke-dasharray="3 3"/></svg></div><div class="gt"><b>Terasu, plochu i plot</b> <span>nakreslíš tažením. Terasu pak doladíš na přesné rozměry.</span></div></div>
+      <div class="guide"><div class="gi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3l7.5 18 2.3-7.2L20 11z"/></svg></div><div class="gt"><b>Klikni na dům</b> <span>= přidáš vybavení, otočíš nebo přesuneš.</span></div></div>
+      <button class="cta" id="btnStart"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>Začít stavět</button>
+      <div class="disclaim">Ceny v konfigurátoru jsou ukázkové a orientační (50&nbsp;000&nbsp;Kč/m² atd.). Před ostrým nasazením je nahraď reálným ceníkem v objektu CONFIG.</div>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+/* =========================================================================
+   UNITYHOUSES KONFIGURÁTOR
+   --------------------------------------------------------------------------
+   >>> CONFIG <<<  Všechny ceny i parametry uprav zde. Hodnoty jsou orientační.
+   ========================================================================= */
+const CONFIG = {
+  dphSazba:       0.21,     // DPH (21 % = 0.21)
+  cenaDomuM2:     50000,    // tiny house: Kč / m² užitné (vnitřní) plochy
+  cenaTerasyM2:   10000,    // terasa: Kč / m²
+  cenaZpevneneM2: 1800,     // zpevněná plocha: Kč / m²
+  cenaPlotuBm:    3500,     // plot: Kč / běžný metr
+  cenaPristresku: 95000,    // přístřešek: Kč / ks
+
+  // Příplatky za vybavení (přičítají se k základní ceně domu)
+  vybaveni: {
+    kuchyne:      {name:'Kuchyňská linka',    cena:185000},
+    koupelna:     {name:'Koupelna + WC',      cena:165000},
+    podlahovka:   {name:'Podlahové vytápění', cena: 95000},
+    fve:          {name:'Fotovoltaika 3 kWp', cena:145000},
+    klima:        {name:'Klimatizace',        cena: 55000},
+    interier:     {name:'Interiér na klíč',   cena:230000},
+  },
+
+  // Moduly – VNITŘNÍ (užitné) rozměry v metrech. Plocha = sirka × delka.
+  moduly: {
+    mini: {sirka:4, delka:4,  name:'Unity Mini'},
+    one:  {sirka:4, delka:8,  name:'Unity One'},
+    plus: {sirka:4, delka:12, name:'Unity Plus'},
+  },
+  vnejsiNavyseni: 1.15,     // model je o 15 % větší po vnější straně
+};
+
+const KONTAKT = 'jan.duchecek@unitycraft.cz';
+
+/* ---- formátování ---- */
+const fmt = n => new Intl.NumberFormat('cs-CZ').format(Math.round(n)) + ' Kč';
+const fmtArea = a => new Intl.NumberFormat('cs-CZ',{maximumFractionDigits:1}).format(a) + ' m²';
+const fmtBm = a => new Intl.NumberFormat('cs-CZ',{maximumFractionDigits:1}).format(a) + ' bm';
+const clamp = (v,a,b) => Math.max(a, Math.min(b, v));
+
+/* ---- ceny domů (odvozené) ---- */
+function houseBase(model){ const m=CONFIG.moduly[model]; return m.sirka*m.delka*CONFIG.cenaDomuM2; }
+function houseArea(model){ const m=CONFIG.moduly[model]; return m.sirka*m.delka; }
+function equipSum(set){ let s=0; set.forEach(k=>s+=CONFIG.vybaveni[k].cena); return s; }
+
+/* =========================================================================
+   THREE.JS – scéna, světlo, kamera
+   ========================================================================= */
+const app = document.getElementById('app');
+const scene = new THREE.Scene();
+const fogOrig = new THREE.Fog(0xd7e4ec, 80, 340);
+scene.fog = fogOrig;
+
+const renderer = new THREE.WebGLRenderer({antialias:true, preserveDrawingBuffer:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setSize(innerWidth, innerHeight);
+renderer.outputEncoding = THREE.sRGBEncoding;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.05;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+app.appendChild(renderer.domElement);
+
+const camera = new THREE.PerspectiveCamera(48, innerWidth/innerHeight, 0.5, 3000);
+
+/* obloha */
+const sky = new THREE.Mesh(
+  new THREE.SphereGeometry(900,32,16),
+  new THREE.ShaderMaterial({
+    uniforms:{ top:{value:new THREE.Color(0x6ba3d6)}, bottom:{value:new THREE.Color(0xe6eef3)}, off:{value:20.0}, exp:{value:0.7} },
+    side:THREE.BackSide, depthWrite:false,
+    vertexShader:`varying vec3 vP; void main(){ vP=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }`,
+    fragmentShader:`uniform vec3 top; uniform vec3 bottom; uniform float off; uniform float exp; varying vec3 vP;
+      void main(){ float h=normalize(vP+vec3(0.0,off,0.0)).y; float t=max(pow(max(h,0.0),exp),0.0); gl_FragColor=vec4(mix(bottom,top,t),1.0); }`
+  })
+);
+scene.add(sky);
+
+/* světla */
+const baseSun=2.5, baseHemi=0.62, baseAmb=0.25;
+const sun = new THREE.DirectionalLight(0xfff2dd, baseSun);
+sun.position.set(46, 62, 34);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048,2048);
+sun.shadow.camera.near = 1; sun.shadow.camera.far = 260;
+sun.shadow.camera.left=-60; sun.shadow.camera.right=60; sun.shadow.camera.top=60; sun.shadow.camera.bottom=-60;
+sun.shadow.bias = -0.0004;
+scene.add(sun);
+const hemi = new THREE.HemisphereLight(0xbfd6e8, 0x5d6b4c, baseHemi);
+const amb = new THREE.AmbientLight(0x404652, baseAmb);
+scene.add(hemi); scene.add(amb);
+
+/* terén */
+const groundMat = new THREE.MeshStandardMaterial({color:0x6f8757, roughness:1});
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(800,800), groundMat);
+ground.rotation.x = -Math.PI/2; ground.receiveShadow = true; scene.add(ground);
+const plotMat = new THREE.MeshStandardMaterial({color:0x83a064, roughness:1});
+const plot = new THREE.Mesh(new THREE.PlaneGeometry(64,64), plotMat);
+plot.rotation.x = -Math.PI/2; plot.position.y = 0.01; plot.receiveShadow = true; scene.add(plot);
+const grid = new THREE.GridHelper(64, 64, 0x4f6243, 0x4f6243);
+grid.material.transparent = true; grid.material.opacity = 0.22; grid.position.y = 0.02; scene.add(grid);
+
+/* =========================================================================
+   MATERIÁLY
+   ========================================================================= */
+const MAT = {
+  steel:    new THREE.MeshStandardMaterial({color:0x34373d, roughness:0.55, metalness:0.35}),
+  roof:     new THREE.MeshStandardMaterial({color:0x25272c, roughness:0.45, metalness:0.5, side:THREE.DoubleSide}),
+  frame:    new THREE.MeshStandardMaterial({color:0x1c1e22, roughness:0.5, metalness:0.4}),
+  glass:    new THREE.MeshStandardMaterial({color:0xa9c8d2, roughness:0.06, metalness:0.1, transparent:true, opacity:0.32}),
+  oak:      new THREE.MeshStandardMaterial({color:0xbb8443, roughness:0.65, metalness:0.05}),
+  concrete: new THREE.MeshStandardMaterial({color:0x9a9a93, roughness:0.92}),
+  deck:     new THREE.MeshStandardMaterial({color:0xb1824c, roughness:0.78}),
+  paving:   new THREE.MeshStandardMaterial({color:0x8c8e91, roughness:0.85}),
+  trunk:    new THREE.MeshStandardMaterial({color:0x6b4f33, roughness:0.9}),
+  carGlass: new THREE.MeshStandardMaterial({color:0x1d2329, roughness:0.2, metalness:0.4}),
+  tyre:     new THREE.MeshStandardMaterial({color:0x121316, roughness:0.85}),
+  steelS:   new THREE.MeshStandardMaterial({color:0xb7bcc2, roughness:0.3, metalness:0.6, side:THREE.DoubleSide}),
+  white:    new THREE.MeshStandardMaterial({color:0xeceae4, roughness:0.85, metalness:0.0}),
+  preview:  new THREE.MeshStandardMaterial({color:0xe8be7e, transparent:true, opacity:0.45}),
+};
+const FOLIAGE = [0x5f8a52,0x4f7a46,0x6b9456,0x577f4d].map(c=>new THREE.MeshStandardMaterial({color:c, roughness:0.9}));
+const CARPAINT = [0xe9eaec,0xb7bcc2,0x202227,0x8a2b2b,0x274b78,0x2f6b4f].map(c=>new THREE.MeshStandardMaterial({color:c, roughness:0.35, metalness:0.45}));
+const HEADLIGHT = new THREE.MeshStandardMaterial({color:0xf3ecd6, roughness:0.3, emissive:0x4a4126});
+const TAILLIGHT = new THREE.MeshStandardMaterial({color:0x9a2326, roughness:0.3, emissive:0x4a0d0e});
+
+function box(w,h,d,mat,cast=true){
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w,h,d), mat);
+  m.castShadow = cast; m.receiveShadow = true; return m;
+}
+function setPos(o,x,y,z){ o.position.set(x,y,z); return o; }
+/* obecný hranol z bočního profilu (X-Y), konstantní přes šířku W (osa Z) */
+function extrudeSide(pts, W, mat){
+  const hw=W/2, n=pts.length, pos=[];
+  const f=pts.map(p=>[p[0],p[1],hw]), b=pts.map(p=>[p[0],p[1],-hw]);
+  for(let i=1;i<n-1;i++){ pos.push(...f[0],...f[i],...f[i+1]); }
+  for(let i=1;i<n-1;i++){ pos.push(...b[0],...b[i+1],...b[i]); }
+  for(let i=0;i<n;i++){ const j=(i+1)%n; pos.push(...f[i],...b[i],...f[j], ...f[j],...b[i],...b[j]); }
+  const g=new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos,3));
+  g.computeVertexNormals();
+  const m=new THREE.Mesh(g, mat); m.castShadow=true; m.receiveShadow=true; return m;
+}
+
+/* =========================================================================
+   STAVITELÉ
+   ========================================================================= */
+function placeOpening(g, cfg, facade, off, yc, w, h, kind){
+  const o = new THREE.Group();
+  if(kind === 'door'){
+    o.add(box(w, h, 0.07, MAT.oak));
+    const hndl = box(0.05,0.18,0.05, MAT.frame); hndl.position.set(w/2-0.14, 0, 0.06); o.add(hndl);
+  } else {
+    o.add(box(w+0.14, h+0.14, 0.09, MAT.frame));
+    const gl = box(w, h, 0.04, MAT.glass, false); gl.position.z = 0.035; o.add(gl);
+    const mull = box(0.05, h, 0.05, MAT.frame); mull.position.z = 0.04; o.add(mull);
+  }
+  const e=0.04;
+  if(facade==='+Z'){ o.position.set(off, yc, cfg.W/2+e); }
+  else if(facade==='-Z'){ o.rotation.y=Math.PI; o.position.set(off, yc, -cfg.W/2-e); }
+  else if(facade==='+X'){ o.rotation.y=Math.PI/2; o.position.set(cfg.L/2+e, yc, off); }
+  else if(facade==='-X'){ o.rotation.y=-Math.PI/2; o.position.set(-cfg.L/2-e, yc, off); }
+  g.add(o);
+}
+function makeGable(L,W,R){
+  const hl=L/2+0.35, hw=W/2+0.3;
+  const v=[[-hl,0,-hw],[-hl,0,hw],[-hl,R,0],[hl,0,-hw],[hl,0,hw],[hl,R,0]];
+  const tri=[0,2,5, 0,5,3, 1,4,5, 1,5,2, 0,1,2, 3,5,4];
+  const pos=[]; tri.forEach(i=>pos.push(...v[i]));
+  const g=new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos,3)); g.computeVertexNormals();
+  const m=new THREE.Mesh(g, MAT.roof); m.castShadow=true; m.receiveShadow=true; return m;
+}
+function makeShed(L,W,R){
+  const hl=L/2+0.3, hw=W/2+0.3;
+  const v=[[-hl,R,-hw],[-hl,0,hw],[hl,R,-hw],[hl,0,hw]];
+  const pos=[]; const p=(a,b,c)=>pos.push(...v[a],...v[b],...v[c]);
+  p(0,1,3); p(0,3,2);
+  pos.push(-hl,R,-hw, -hl,0,-hw, -hl,0,hw);
+  pos.push( hl,R,-hw,  hl,0,hw,   hl,0,-hw);
+  const g=new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos,3)); g.computeVertexNormals();
+  const m=new THREE.Mesh(g, MAT.roof); m.castShadow=true; m.receiveShadow=true; return m;
+}
+
+/* DŮM */
+function makeHouse(model){
+  const mod = CONFIG.moduly[model];
+  const N = CONFIG.vnejsiNavyseni;
+  const W = mod.sirka*N, L = mod.delka*N;             // vnější obrys
+  const Hwall = model==='mini' ? 2.8 : 3.0;
+  const roof = model==='mini' ? 'flat' : model==='one' ? 'shed' : 'gable';
+  const R = roof==='shed' ? 0.95 : roof==='gable' ? 1.7 : 0;
+  const cfg = {L,W};
+  const g = new THREE.Group();
+  g.userData = {type:'house', model, name:mod.name, area:mod.sirka*mod.delka, equip:new Set(), billable:true, placed:true};
+
+  g.add(setPos(box(L+0.6,0.25,W+0.6,MAT.concrete),0,0.125,0));
+  const walls = box(L, Hwall, W, MAT.steel); walls.position.y = 0.25 + Hwall/2; g.add(walls);
+  const accent = box(L*0.30, Hwall, 0.06, MAT.oak); accent.position.set(-L/2 + L*0.15, 0.25+Hwall/2, W/2+0.03); g.add(accent);
+
+  const top = 0.25 + Hwall;
+  if(roof==='flat'){
+    const slab = box(L+0.4, 0.18, W+0.4, MAT.roof); slab.position.y = top+0.09; g.add(slab);
+    const t=0.18, hh=0.28, ax=(L+0.4)/2, az=(W+0.4)/2;
+    [[0,az],[0,-az]].forEach(pp=>{const b=box(L+0.4,hh,t,MAT.roof);b.position.set(pp[0],top+0.18+hh/2,pp[1]);g.add(b);});
+    [[ax,0],[-ax,0]].forEach(pp=>{const b=box(t,hh,W+0.4,MAT.roof);b.position.set(pp[0],top+0.18+hh/2,pp[1]);g.add(b);});
+  } else if(roof==='shed'){ const r=makeShed(L,W,R); r.position.y=top; g.add(r); }
+  else { const r=makeGable(L,W,R); r.position.y=top; g.add(r); }
+
+  const doorX = -L/2 + 1.15;
+  placeOpening(g, cfg, '+Z', doorX, 0.25+1.05, 0.95, 2.1, 'door');
+  const step = box(1.3,0.12,0.7, MAT.concrete); step.position.set(doorX,0.06,W/2+0.35); g.add(step);
+
+  const startX = doorX+1.5, endX = L/2-0.7;
+  const n = Math.max(1, Math.round((endX-startX)/2.0));
+  for(let i=0;i<n;i++){ const x=startX+(endX-startX)*((i+0.5)/n); placeOpening(g, cfg, '+Z', x, 0.25+1.55, 1.35, 1.25, 'win'); }
+  const nb = Math.max(1, n-1);
+  for(let i=0;i<nb;i++){ const x=-L/2+L*((i+0.7)/(nb+0.4)); placeOpening(g, cfg, '-Z', x, 0.25+1.55, 1.1, 1.1, 'win'); }
+  placeOpening(g, cfg, '+X', 0, 0.25+1.55, 1.1, 1.2, 'win');
+  placeOpening(g, cfg, '-X', 0, 0.25+1.55, 1.1, 1.2, 'win');
+  return g;
+}
+
+/* TERASA / ZPEVNĚNÁ PLOCHA */
+function makeSlab(w,d,kind){
+  const mat = kind==='terrace' ? MAT.deck : MAT.paving;
+  const m = box(w, 0.12, d, mat, false); m.position.y=0.06; m.receiveShadow=true;
+  const unit = kind==='terrace' ? CONFIG.cenaTerasyM2 : CONFIG.cenaZpevneneM2;
+  m.userData = {type:kind, name:(kind==='terrace'?'Terasa (dřevo)':'Zpevněná plocha'), w, d, area:w*d, unit, price:w*d*unit, billable:true, placed:true};
+  return m;
+}
+
+/* PLOT */
+function makeFence(len){
+  const g=new THREE.Group();
+  g.userData={type:'fence', name:'Plot', length:len, unit:CONFIG.cenaPlotuBm, price:len*CONFIG.cenaPlotuBm, billable:true, placed:true};
+  const H=1.1; const n=Math.max(2, Math.round(len/2)+1);
+  for(let i=0;i<n;i++){ const x=-len/2+len*(i/(n-1)); const post=box(0.1,H,0.1,MAT.steel); post.position.set(x,H/2,0); g.add(post); }
+  [0.35,0.7,1.02].forEach(y=>{ const r=box(len,0.06,0.06,MAT.steel); r.position.set(0,y,0); g.add(r); });
+  return g;
+}
+
+/* AUTA – Tesla-styl a podobné (jen měřítko) */
+function carWheel(r,w,x,z){ const m=new THREE.Mesh(new THREE.CylinderGeometry(r,r,w,18), MAT.tyre); m.rotation.x=Math.PI/2; m.position.set(x,r,z); m.castShadow=true; return m; }
+function makeSedan(){ // Tesla-like
+  const g=new THREE.Group(); const p=CARPAINT[(Math.random()*CARPAINT.length)|0];
+  g.add(setPos(box(4.55,0.4,1.92,new THREE.MeshStandardMaterial({color:0x202227,roughness:0.6})),0,0.32,0));
+  g.add(setPos(box(4.5,0.42,1.96,p),0,0.62,0));
+  g.add(setPos(box(0.95,0.16,1.9,p),1.85,0.86,0));
+  g.add(setPos(box(0.95,0.16,1.9,p),-1.85,0.82,0));
+  g.add(setPos(box(2.8,0.5,1.7,MAT.carGlass),-0.1,1.05,0));
+  g.add(setPos(box(2.0,0.06,1.62,p),-0.1,1.32,0));
+  g.add(setPos(box(0.06,0.08,1.6,HEADLIGHT),2.24,0.72,0));
+  g.add(setPos(box(0.06,0.07,1.6,TAILLIGHT),-2.24,0.8,0));
+  [[1.4,0.92],[1.4,-0.92],[-1.4,0.92],[-1.4,-0.92]].forEach(c=>g.add(carWheel(0.33,0.22,c[0],c[1])));
+  return g;
+}
+function makeSUV(){
+  const g=new THREE.Group(); const p=CARPAINT[(Math.random()*CARPAINT.length)|0];
+  g.add(setPos(box(4.65,0.4,2.0,new THREE.MeshStandardMaterial({color:0x202227,roughness:0.6})),0,0.33,0));
+  g.add(setPos(box(4.6,0.8,1.98,p),0,0.7,0));
+  g.add(setPos(box(3.0,0.6,1.86,MAT.carGlass),-0.1,1.3,0));
+  g.add(setPos(box(2.8,0.08,1.8,p),-0.1,1.62,0));
+  g.add(setPos(box(0.07,0.12,1.7,HEADLIGHT),2.32,0.8,0));
+  g.add(setPos(box(0.07,0.1,1.7,TAILLIGHT),-2.32,0.9,0));
+  [[1.45,0.95],[1.45,-0.95],[-1.45,0.95],[-1.45,-0.95]].forEach(c=>g.add(carWheel(0.4,0.26,c[0],c[1])));
+  return g;
+}
+function makeTruck(){ // Cybertruck-like, nerez
+  const g=new THREE.Group();
+  g.add(setPos(box(4.95,0.35,2.02,new THREE.MeshStandardMaterial({color:0x202227,roughness:0.6})),0,0.22,0));
+  g.add(setPos(box(4.9,0.5,1.98,MAT.steelS),0,0.55,0));
+  const topw = extrudeSide([[2.45,0],[-0.4,0.85],[-2.45,0]], 1.98, MAT.steelS); topw.position.y=0.8; g.add(topw);
+  g.add(setPos(box(2.9,0.42,1.86,MAT.carGlass),-0.15,1.12,0));
+  g.add(setPos(box(0.05,0.12,1.95,HEADLIGHT),2.46,0.7,0));
+  g.add(setPos(box(0.05,0.1,1.95,TAILLIGHT),-2.46,0.75,0));
+  [[1.5,0.96],[1.5,-0.96],[-1.5,0.96],[-1.5,-0.96]].forEach(c=>g.add(carWheel(0.42,0.3,c[0],c[1])));
+  return g;
+}
+function makeCar(){
+  const g = [makeSedan,makeSedan,makeSUV,makeTruck][(Math.random()*4)|0]();
+  g.userData = {type:'car', name:'Auto', short:'měřítko', price:0, billable:false, placed:true};
+  return g;
+}
+
+/* MOTORKA (jen měřítko) */
+function makeMotorcycle(){
+  const g=new THREE.Group();
+  g.userData={type:'moto', name:'Motorka', short:'měřítko', price:0, billable:false, placed:true};
+  const p=CARPAINT[(Math.random()*CARPAINT.length)|0];
+  const fw=new THREE.Mesh(new THREE.CylinderGeometry(0.34,0.34,0.12,18), MAT.tyre); fw.rotation.x=Math.PI/2; fw.position.set(0.85,0.34,0); fw.castShadow=true; g.add(fw);
+  const rw=new THREE.Mesh(new THREE.CylinderGeometry(0.36,0.36,0.14,18), MAT.tyre); rw.rotation.x=Math.PI/2; rw.position.set(-0.85,0.36,0); rw.castShadow=true; g.add(rw);
+  g.add(setPos(box(0.5,0.42,0.45,new THREE.MeshStandardMaterial({color:0x1c1e22,roughness:0.5,metalness:0.5})),0,0.55,0));
+  g.add(setPos(box(0.95,0.3,0.34,p),0.15,0.82,0));
+  g.add(setPos(box(0.55,0.1,0.4,new THREE.MeshStandardMaterial({color:0x16181c,roughness:0.6})),-0.45,0.92,0));
+  const fork=box(0.06,0.6,0.06,MAT.steel); fork.position.set(0.78,0.6,0); fork.rotation.z=0.35; g.add(fork);
+  g.add(setPos(box(0.06,0.06,0.62,MAT.frame),0.82,1.02,0));
+  g.add(setPos(box(0.05,0.1,1.0,HEADLIGHT),0.95,0.78,0));
+  return g;
+}
+
+/* STROM */
+function makeTree(){
+  const g=new THREE.Group();
+  g.userData={type:'tree', name:'Strom', short:'zeleň', price:0, billable:false, placed:true};
+  const sc=0.85+Math.random()*0.5;
+  const tr=new THREE.Mesh(new THREE.CylinderGeometry(0.13,0.18,1.5*sc,8), MAT.trunk); tr.position.y=0.75*sc; tr.castShadow=true; g.add(tr);
+  const mat=FOLIAGE[(Math.random()*FOLIAGE.length)|0];
+  [[0,2.1,1.1],[0.5,2.5,0.85],[-0.4,2.4,0.85]].forEach(b=>{ const f=new THREE.Mesh(new THREE.IcosahedronGeometry(b[2]*sc,0), mat); f.position.set(b[0]*sc,b[1]*sc,0); f.rotation.y=Math.random()*3; f.castShadow=true; g.add(f); });
+  return g;
+}
+
+/* ZELEŇ / KEŘE */
+function makeGreenery(){
+  const g=new THREE.Group();
+  g.userData={type:'zelen', name:'Zeleň / keře', short:'zeleň', price:0, billable:false, placed:true};
+  const mat=FOLIAGE[(Math.random()*FOLIAGE.length)|0];
+  const variant=(Math.random()*3)|0;
+  if(variant===0){ // kulatý keř
+    [[0,0.45,0.55],[0.4,0.55,0.4],[-0.35,0.5,0.42],[0.05,0.75,0.38]].forEach(b=>{ const f=new THREE.Mesh(new THREE.IcosahedronGeometry(b[2],0), mat); f.position.set(b[0],b[1],0); f.castShadow=true; f.rotation.y=Math.random()*3; g.add(f); });
+  } else if(variant===1){ // travní trs
+    for(let i=0;i<7;i++){ const a=Math.random()*6.28, r=Math.random()*0.35; const bl=box(0.05,0.6+Math.random()*0.4,0.05,mat); bl.position.set(Math.cos(a)*r,0.3,Math.sin(a)*r); bl.rotation.z=(Math.random()-0.5)*0.5; bl.rotation.x=(Math.random()-0.5)*0.5; g.add(bl); }
+  } else { // nízký živý plot
+    g.add(setPos(box(1.6,0.7,0.5,mat),0,0.35,0));
+    [[-0.5],[0],[0.5]].forEach(x=>{ const f=new THREE.Mesh(new THREE.IcosahedronGeometry(0.3,0), mat); f.position.set(x[0],0.72,0); f.castShadow=true; g.add(f); });
+  }
+  g.traverse(m=>{ if(m.isMesh) m.castShadow=true; });
+  return g;
+}
+
+/* =========================================================================
+   STAV & INTERAKCE
+   ========================================================================= */
+const placed = [];
+let tool = 'select';
+let snapOn = true;
+let gridOn = true;
+let whiteMode = false;
+let selected = null;
+let selBox = null;
+
+const cam = {radius:44, theta:Math.PI*0.28, phi:Math.PI*0.33, target:new THREE.Vector3(0,1.2,0)};
+function updateCamera(){
+  const {radius:r,theta:t,phi:p,target}=cam;
+  camera.position.set(target.x + r*Math.sin(p)*Math.sin(t), target.y + r*Math.cos(p), target.z + r*Math.sin(p)*Math.cos(t));
+  camera.lookAt(target);
+}
+updateCamera();
+
+const ray = new THREE.Raycaster();
+const ndc = new THREE.Vector2();
+const groundPlane = new THREE.Plane(new THREE.Vector3(0,1,0), 0);
+function toNDC(e){ const r=renderer.domElement.getBoundingClientRect(); ndc.x=((e.clientX-r.left)/r.width)*2-1; ndc.y=-((e.clientY-r.top)/r.height)*2+1; }
+function groundPoint(e){ toNDC(e); ray.setFromCamera(ndc,camera); const pt=new THREE.Vector3(); if(ray.ray.intersectPlane(groundPlane,pt)){ if(snapOn){ pt.x=Math.round(pt.x*2)/2; pt.z=Math.round(pt.z*2)/2; } return pt; } return null; }
+function pickObject(e){ toNDC(e); ray.setFromCamera(ndc,camera); const hits=ray.intersectObjects(placed,true); if(!hits.length) return null; let o=hits[0].object; while(o && !o.userData.placed) o=o.parent; return o||null; }
+
+/* styl – bílý model */
+function applyWhiteTo(o){ o.traverse(m=>{ if(m.isMesh){ if(!m.userData._om) m.userData._om=m.material; m.material=MAT.white; } }); }
+function restoreStyleOf(o){ o.traverse(m=>{ if(m.isMesh && m.userData._om){ m.material=m.userData._om; } }); }
+function setWhite(on){
+  whiteMode=on;
+  placed.forEach(o=> on?applyWhiteTo(o):restoreStyleOf(o));
+  groundMat.color.set(on?0xe7e8ea:0x6f8757);
+  plotMat.color.set(on?0xf1f2f3:0x83a064);
+  sky.visible=!on;
+  scene.background = on ? new THREE.Color(0xeef0f2) : null;
+  scene.fog = on ? null : fogOrig;
+  grid.visible = on ? false : gridOn;
+}
+function setLight(mult){ sun.intensity=baseSun*mult; hemi.intensity=baseHemi*mult; amb.intensity=baseAmb*mult; }
+function setShadows(on){ renderer.shadowMap.enabled=on; sun.castShadow=on; scene.traverse(o=>{ if(o.isMesh && o.material){ const a=Array.isArray(o.material)?o.material:[o.material]; a.forEach(x=>x.needsUpdate=true); } }); }
+
+/* výběr */
+function select(obj){
+  if(selBox){ scene.remove(selBox); selBox=null; }
+  selected=obj;
+  const card=document.getElementById('selcard');
+  if(!obj){ card.classList.remove('show'); return; }
+  selBox=new THREE.BoxHelper(obj, 0xe8be7e); selBox.material.depthTest=false; selBox.material.transparent=true; scene.add(selBox);
+  document.getElementById('selName').textContent=obj.userData.name;
+  document.getElementById('selRotate').style.display=(obj.userData.type==='tree'||obj.userData.type==='zelen')?'none':'flex';
+  buildBody(obj);
+  updateSelMeta();
+  card.classList.add('show');
+}
+function updateSelMeta(){
+  if(!selected) return; const u=selected.userData; let s='';
+  if(u.type==='house'){ const base=u.area*CONFIG.cenaDomuM2, tot=base+equipSum(u.equip); s=`${u.area} m² užitné · ${fmt(tot)} bez DPH`; }
+  else if(u.type==='terrace'||u.type==='paving'){ s=`${fmtArea(u.area)} · ${fmt(u.price)} bez DPH`; }
+  else if(u.type==='fence'){ s=`${fmtBm(u.length)} · ${fmt(u.price)} bez DPH`; }
+  else if(u.type==='pergola'){ s=`${fmt(u.price)} bez DPH`; }
+  else s='vizualizace · neúčtováno';
+  document.getElementById('selMeta').textContent=s;
+}
+function buildBody(obj){
+  const body=document.getElementById('selBody'); const u=obj.userData; body.innerHTML='';
+  if(u.type==='house'){
+    body.classList.add('show');
+    let h='<div class="sb-lbl">Vybavení — příplatky</div><div class="eqgrid">';
+    Object.entries(CONFIG.vybaveni).forEach(([k,v])=>{ h+=`<button class="eq ${u.equip.has(k)?'on':''}" data-eq="${k}">${v.name}<small>+${fmt(v.cena)}</small></button>`; });
+    h+='</div><div class="sb-sum" id="sbSum"></div>';
+    body.innerHTML=h;
+    body.querySelectorAll('.eq').forEach(b=>b.addEventListener('click',()=>{
+      const k=b.dataset.eq; if(u.equip.has(k)) u.equip.delete(k); else u.equip.add(k);
+      b.classList.toggle('on'); updateSbSum(); updateSelMeta(); if(selBox) selBox.update(); renderLedger();
+    }));
+    updateSbSum();
+  } else if(u.type==='terrace'||u.type==='paving'){
+    body.classList.add('show');
+    body.innerHTML=`<div class="sb-lbl">Půdorys terasy / plochy</div>
+      <div class="steps">
+        <div class="step"><div class="stl">Šířka [m]</div><div class="stepper"><button data-act="w-">−</button><input id="selW" type="number" step="0.5" min="0.5" value="${u.w.toFixed(1)}"><button data-act="w+">+</button></div></div>
+        <div class="step"><div class="stl">Hloubka [m]</div><div class="stepper"><button data-act="d-">−</button><input id="selD" type="number" step="0.5" min="0.5" value="${u.d.toFixed(1)}"><button data-act="d+">+</button></div></div>
+      </div><div class="sb-sum" id="sbSum"></div>`;
+    const inW=body.querySelector('#selW'), inD=body.querySelector('#selD');
+    const apply=()=>{ resizeSlab(obj, parseFloat(inW.value)||u.w, parseFloat(inD.value)||u.d); updateSbSum(); };
+    inW.addEventListener('input',apply); inD.addEventListener('input',apply);
+    body.querySelectorAll('[data-act]').forEach(b=>b.addEventListener('click',()=>{
+      const a=b.dataset.act; let w=parseFloat(inW.value)||u.w, d=parseFloat(inD.value)||u.d;
+      if(a==='w+') w+=0.5; if(a==='w-') w-=0.5; if(a==='d+') d+=0.5; if(a==='d-') d-=0.5;
+      w=clamp(w,0.5,40); d=clamp(d,0.5,40); inW.value=w.toFixed(1); inD.value=d.toFixed(1); resizeSlab(obj,w,d); updateSbSum();
+    }));
+    updateSbSum();
+  } else { body.classList.remove('show'); }
+}
+function updateSbSum(){
+  const el=document.getElementById('sbSum'); if(!el||!selected) return; const u=selected.userData;
+  if(u.type==='house'){ const base=u.area*CONFIG.cenaDomuM2, eq=equipSum(u.equip);
+    el.innerHTML=`Základ ${fmt(base)}${eq?` + vybavení ${fmt(eq)}`:''} = <b>${fmt(base+eq)}</b> bez DPH`; }
+  else if(u.type==='terrace'||u.type==='paving'){
+    el.innerHTML=`${fmtArea(u.area)} × ${fmt(u.unit)}/m² = <b>${fmt(u.price)}</b> bez DPH`; }
+}
+function resizeSlab(obj,w,d){
+  w=clamp(w,0.5,40); d=clamp(d,0.5,40);
+  obj.geometry.dispose(); obj.geometry=new THREE.BoxGeometry(w,0.12,d);
+  obj.userData.w=w; obj.userData.d=d; obj.userData.area=w*d; obj.userData.price=w*d*obj.userData.unit;
+  if(selBox) selBox.update(); updateSelMeta(); renderLedger();
+}
+function refreshSel(){ if(selBox) selBox.update(); }
+
+function addObject(obj, pt){ if(pt) obj.position.set(pt.x,0,pt.z); if(whiteMode) applyWhiteTo(obj); scene.add(obj); placed.push(obj); renderLedger(); }
+function deleteObject(obj){
+  const i=placed.indexOf(obj); if(i>-1) placed.splice(i,1); scene.remove(obj);
+  if(selected===obj){ if(selBox){scene.remove(selBox);selBox=null;} selected=null; document.getElementById('selcard').classList.remove('show'); }
+  renderLedger();
+}
+function spawn(t, pt){
+  let o=null;
+  if(CONFIG.moduly[t]) o=makeHouse(t);
+  else if(t==='car') o=makeCar();
+  else if(t==='moto') o=makeMotorcycle();
+  else if(t==='pergola'){ o=makePergola(); }
+  else if(t==='tree') o=makeTree();
+  else if(t==='zelen') o=makeGreenery();
+  if(o){ addObject(o,pt); select(o); }
+}
+function makePergola(){
+  const g=new THREE.Group();
+  g.userData={type:'pergola', name:'Přístřešek', short:'~25 m²', price:CONFIG.cenaPristresku, billable:true, placed:true};
+  const S=2.4, H=2.4;
+  [[S,S],[S,-S],[-S,S],[-S,-S]].forEach(pp=>{const post=box(0.13,H,0.13,MAT.steel);post.position.set(pp[0],H/2,pp[1]);g.add(post);});
+  g.add(setPos(box(2*S+0.5,0.16,0.16,MAT.steel),0,H+0.08,S));
+  g.add(setPos(box(2*S+0.5,0.16,0.16,MAT.steel),0,H+0.08,-S));
+  g.add(setPos(box(0.16,0.16,2*S,MAT.steel),S,H+0.08,0));
+  g.add(setPos(box(0.16,0.16,2*S,MAT.steel),-S,H+0.08,0));
+  for(let i=-S+0.3;i<=S-0.3;i+=0.55){ g.add(setPos(box(2*S+0.5,0.05,0.1,MAT.roof),0,H+0.18,i)); }
+  return g;
+}
+
+/* =========================================================================
+   POINTER – stavový automat
+   ========================================================================= */
+const el = renderer.domElement;
+const ptrs = new Map();
+let mode='idle';
+let startX=0,startY=0,lastX=0,lastY=0;
+let dragTarget=null;
+let drawKind=null, drawStart=null, drawPreview=null;
+let pinchDist=0;
+const TAP=12;            // tolerance klepnutí vs. tažení (px od bodu stisku)
+const disp=e=>Math.hypot(e.clientX-startX, e.clientY-startY);
+
+el.addEventListener('contextmenu', e=>e.preventDefault());
+
+el.addEventListener('pointerdown', e=>{
+  el.setPointerCapture(e.pointerId);
+  ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  if(ptrs.size===2){ mode='pinch'; const p=[...ptrs.values()]; pinchDist=Math.hypot(p[0].x-p[1].x,p[0].y-p[1].y); cancelDraw(); return; }
+  startX=lastX=e.clientX; startY=lastY=e.clientY;
+  if(e.button===2 || e.button===1){ mode='pan'; return; }
+  if(tool==='select'){
+    const o=pickObject(e);
+    if(o){ select(o); dragTarget=o; mode='dragMaybe'; } else { select(null); mode='orbit'; }
+  } else if(tool==='terrace' || tool==='paving' || tool==='plot'){
+    const g=groundPoint(e);
+    if(g){ drawStart=g; drawKind=tool;
+      if(tool==='plot'){ drawPreview=box(1,1.1,0.12,MAT.preview,false); drawPreview.position.y=0.55; }
+      else { drawPreview=box(1,0.12,1,MAT.preview,false); drawPreview.position.y=0.07; }
+      scene.add(drawPreview); updateDraw(g); mode='draw';
+    } else mode='orbit';
+  } else if(tool==='delete'){ mode='deleteMaybe'; }
+  else { mode='placeMaybe'; }
+});
+
+el.addEventListener('pointermove', e=>{
+  if(!ptrs.has(e.pointerId)) return;
+  ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  if(mode==='pinch' && ptrs.size>=2){ const p=[...ptrs.values()]; const d=Math.hypot(p[0].x-p[1].x,p[0].y-p[1].y); if(pinchDist>0){ cam.radius=clamp(cam.radius*(pinchDist/d),8,100); updateCamera(); } pinchDist=d; return; }
+  const dx=e.clientX-lastX, dy=e.clientY-lastY; lastX=e.clientX; lastY=e.clientY;
+  // přechod z čekání: až po překročení tolerance se z klepnutí stane akce
+  if(disp(e)>TAP){
+    if(mode==='dragMaybe') mode='dragObj';
+    else if(mode==='placeMaybe' || mode==='deleteMaybe') mode='orbit';
+  }
+  if(mode==='orbit'){ cam.theta-=dx*0.005; cam.phi=clamp(cam.phi-dy*0.005,0.12,1.45); updateCamera(); }
+  else if(mode==='pan'){ panCamera(dx,dy); }
+  else if(mode==='dragObj' && dragTarget){ const g=groundPoint(e); if(g){ dragTarget.position.x=g.x; dragTarget.position.z=g.z; if(selBox) selBox.update(); } }
+  else if(mode==='draw' && drawStart){ const g=groundPoint(e); if(g) updateDraw(g); }
+});
+
+function endPtr(e){
+  if(ptrs.has(e.pointerId)) ptrs.delete(e.pointerId);
+  if(mode==='pinch'){ if(ptrs.size===1){ const p=[...ptrs.values()][0]; lastX=p.x; lastY=p.y; mode='orbit'; } else if(ptrs.size===0) mode='idle'; return; }
+  if(mode==='placeMaybe' && disp(e)<=TAP){ const g=groundPoint(e); if(g) spawn(tool,g); }
+  else if(mode==='deleteMaybe' && disp(e)<=TAP){ const o=pickObject(e); if(o) deleteObject(o); }
+  else if(mode==='draw'){ finalizeDraw(); }
+  mode='idle'; dragTarget=null;
+  try{ el.releasePointerCapture(e.pointerId); }catch(_){}
+}
+el.addEventListener('pointerup', endPtr);
+el.addEventListener('pointercancel', endPtr);
+el.addEventListener('wheel', e=>{ e.preventDefault(); cam.radius=clamp(cam.radius*(e.deltaY>0?1.08:0.926),8,100); updateCamera(); }, {passive:false});
+
+function panCamera(dx,dy){
+  const fwd=new THREE.Vector3(); camera.getWorldDirection(fwd); fwd.y=0; fwd.normalize();
+  const right=new THREE.Vector3().crossVectors(fwd,new THREE.Vector3(0,1,0)).normalize();
+  const s=cam.radius*0.0016; cam.target.addScaledVector(right,-dx*s); cam.target.addScaledVector(fwd,dy*s); updateCamera();
+}
+
+/* kreslení teras / plotu */
+function updateDraw(g){
+  if(drawKind==='plot'){
+    const len=Math.hypot(g.x-drawStart.x, g.z-drawStart.z);
+    drawPreview.scale.x=Math.max(len,0.01);
+    drawPreview.position.set((g.x+drawStart.x)/2, 0.55, (g.z+drawStart.z)/2);
+    drawPreview.rotation.y=Math.atan2(-(g.z-drawStart.z), (g.x-drawStart.x));
+  } else {
+    const w=Math.abs(g.x-drawStart.x), d=Math.abs(g.z-drawStart.z);
+    drawPreview.scale.set(Math.max(w,0.01),1,Math.max(d,0.01));
+    drawPreview.position.set((g.x+drawStart.x)/2, 0.07, (g.z+drawStart.z)/2);
+  }
+}
+function cancelDraw(){ if(drawPreview){ scene.remove(drawPreview); drawPreview=null; } drawStart=null; }
+function finalizeDraw(){
+  if(!drawPreview||!drawStart){ cancelDraw(); return; }
+  if(drawKind==='plot'){
+    const len=drawPreview.scale.x, cx=drawPreview.position.x, cz=drawPreview.position.z, ry=drawPreview.rotation.y;
+    cancelDraw(); if(len<0.8) return;
+    const f=makeFence(len); f.position.set(cx,0,cz); f.rotation.y=ry; if(whiteMode) applyWhiteTo(f); scene.add(f); placed.push(f); select(f); renderLedger();
+  } else {
+    const w=drawPreview.scale.x, d=drawPreview.scale.z, cx=drawPreview.position.x, cz=drawPreview.position.z;
+    cancelDraw(); if(w<0.6||d<0.6) return;
+    const s=makeSlab(w,d,drawKind); s.position.set(cx,0.06,cz); if(whiteMode) applyWhiteTo(s); scene.add(s); placed.push(s); select(s); renderLedger();
+  }
+}
+
+/* =========================================================================
+   ROZPOČET
+   ========================================================================= */
+const ITEM_COLOR={house:'#d6a24a',terrace:'#b1824c',paving:'#8c8e91',pergola:'#34373d',fence:'#5a5e66',car:'#6f6d67',moto:'#6f6d67',tree:'#5f8a52',zelen:'#6b9456'};
+function row(color,nm,qt,pr,free){ return `<div class="item${free?' free':''}"><div class="nm"><span class="dot" style="background:${color}"></span>${nm}</div><div class="pr">${pr}</div><div class="qt">${qt}</div><div></div></div>`; }
+function aggregate(){
+  const houses=[], slabs={terrace:{a:0,p:0,n:0},paving:{a:0,p:0,n:0}}, fence={len:0,p:0,n:0}, perg={n:0,p:0}, vis={};
+  placed.forEach(o=>{ const u=o.userData;
+    if(u.type==='house'){ const base=u.area*CONFIG.cenaDomuM2, eq=equipSum(u.equip); houses.push({name:u.name,area:u.area,eqN:u.equip.size,base,tot:base+eq}); }
+    else if(u.type==='terrace'||u.type==='paving'){ const s=slabs[u.type]; s.a+=u.area; s.p+=u.price; s.n++; }
+    else if(u.type==='fence'){ fence.len+=u.length; fence.p+=u.price; fence.n++; }
+    else if(u.type==='pergola'){ perg.n++; perg.p+=u.price; }
+    else { vis[u.type]=vis[u.type]||{name:u.name,n:0}; vis[u.type].n++; }
+  });
+  return {houses,slabs,fence,perg,vis};
+}
+function renderLedger(){
+  const box=document.getElementById('items');
+  if(!placed.length){
+    box.innerHTML='<div class="empty"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3 11l9-7 9 7"/><path d="M5 10v9h14v-9"/></svg>Zatím prázdný pozemek.<br>Vyber nástroj vlevo a klikni do plochy.</div>';
+    document.getElementById('totalNet').textContent='0 Kč';
+    document.getElementById('vatLine').textContent=`DPH ${Math.round(CONFIG.dphSazba*100)} %: 0 Kč`;
+    document.getElementById('totalGross').textContent='0 Kč';
+    return;
+  }
+  const A=aggregate(); let html='', net=0;
+  A.houses.forEach((h,i)=>{ net+=h.tot; const meta=`${h.area} m²${h.eqN?` · vybavení ${h.eqN}×`:''}`; html+=row(ITEM_COLOR.house, `${h.name}${A.houses.length>1?' #'+(i+1):''}`, meta, fmt(h.tot)); });
+  if(A.slabs.terrace.n){ net+=A.slabs.terrace.p; html+=row(ITEM_COLOR.terrace,'Terasa (dřevo)',`${fmtArea(A.slabs.terrace.a)} · ${fmt(CONFIG.cenaTerasyM2)}/m²`,fmt(A.slabs.terrace.p)); }
+  if(A.slabs.paving.n){ net+=A.slabs.paving.p; html+=row(ITEM_COLOR.paving,'Zpevněná plocha',`${fmtArea(A.slabs.paving.a)} · ${fmt(CONFIG.cenaZpevneneM2)}/m²`,fmt(A.slabs.paving.p)); }
+  if(A.fence.n){ net+=A.fence.p; html+=row(ITEM_COLOR.fence,'Plot',`${fmtBm(A.fence.len)} · ${fmt(CONFIG.cenaPlotuBm)}/bm`,fmt(A.fence.p)); }
+  if(A.perg.n){ net+=A.perg.p; html+=row(ITEM_COLOR.pergola,'Přístřešek',`${A.perg.n}× · ${fmt(CONFIG.cenaPristresku)}/ks`,fmt(A.perg.p)); }
+  Object.keys(A.vis).forEach(k=>{ html+=row(ITEM_COLOR[k]||'#6f6d67', A.vis[k].name, `${A.vis[k].n}×`, 'neúčtováno', true); });
+  box.innerHTML=html;
+  const dph=net*CONFIG.dphSazba, gross=net+dph;
+  document.getElementById('totalNet').textContent=fmt(net);
+  document.getElementById('vatLine').textContent=`DPH ${Math.round(CONFIG.dphSazba*100)} %: ${fmt(dph)}`;
+  document.getElementById('totalGross').textContent=fmt(gross);
+}
+renderLedger();
+
+function quoteText(){
+  const A=aggregate(); const L=['Dobrý den,','','mám zájem o tuto sestavu z konfigurátoru UnityHouses:','']; let net=0;
+  A.houses.forEach((h,i)=>{ net+=h.tot; const eq=h.eqN?` (+${h.eqN} prvků vybavení)`:''; L.push(`• ${h.name}${A.houses.length>1?' #'+(i+1):''} — ${h.area} m²${eq} — ${fmt(h.tot)}`); });
+  if(A.slabs.terrace.n){ net+=A.slabs.terrace.p; L.push(`• Terasa (dřevo) — ${fmtArea(A.slabs.terrace.a)} — ${fmt(A.slabs.terrace.p)}`); }
+  if(A.slabs.paving.n){ net+=A.slabs.paving.p; L.push(`• Zpevněná plocha — ${fmtArea(A.slabs.paving.a)} — ${fmt(A.slabs.paving.p)}`); }
+  if(A.fence.n){ net+=A.fence.p; L.push(`• Plot — ${fmtBm(A.fence.len)} — ${fmt(A.fence.p)}`); }
+  if(A.perg.n){ net+=A.perg.p; L.push(`• Přístřešek — ${A.perg.n}× — ${fmt(A.perg.p)}`); }
+  const dph=net*CONFIG.dphSazba;
+  L.push('', `Orientační cena bez DPH: ${fmt(net)}`, `DPH ${Math.round(CONFIG.dphSazba*100)} %: ${fmt(dph)}`, `Cena s DPH: ${fmt(net+dph)}`, '', 'Prosím o nezávaznou nabídku. Děkuji.');
+  return L.join('\n');
+}
+
+/* =========================================================================
+   UI
+   ========================================================================= */
+const HINTS={
+  select:'Klikni na objekt = výběr · táhni = přesun · <span class="kbd">R</span> otočí · <span class="kbd">Del</span> smaže',
+  mini:'Klikni do plochy a umísti Unity Mini', one:'Klikni do plochy a umísti Unity One', plus:'Klikni do plochy a umísti Unity Plus',
+  terrace:'Táhni přes plochu = terasa · po vybrání doladíš rozměry', paving:'Táhni přes plochu = zpevněná plocha',
+  pergola:'Klikni do plochy a umísti přístřešek', plot:'Táhni = nakreslíš plot (cena z bm)',
+  car:'Klikni do plochy a umísti auto (jen měřítko)', moto:'Klikni do plochy a umísti motorku',
+  tree:'Klikni do plochy a zasaď strom', zelen:'Klikni do plochy a přidej keře / zeleň',
+  delete:'Klikni na objekt, který chceš zbourat',
+};
+function setTool(t){
+  tool=t;
+  document.querySelectorAll('.tool').forEach(b=>b.classList.toggle('active', b.dataset.tool===t));
+  document.getElementById('hint').innerHTML=HINTS[t]||'';
+  if(t!=='select') select(null);
+}
+document.querySelectorAll('.tool').forEach(b=>b.addEventListener('click',()=>setTool(b.dataset.tool)));
+
+document.getElementById('selRotate').addEventListener('click',()=>{ if(selected){ selected.rotation.y+=Math.PI/12; if(selBox) selBox.update(); }});
+document.getElementById('selDelete').addEventListener('click',()=>{ if(selected) deleteObject(selected); });
+document.getElementById('btnClear').addEventListener('click',()=>{
+  if(!placed.length) return; if(!confirm('Vyčistit celý pozemek?')) return;
+  [...placed].forEach(o=>scene.remove(o)); placed.length=0;
+  if(selBox){scene.remove(selBox);selBox=null;} selected=null; document.getElementById('selcard').classList.remove('show'); renderLedger();
+});
+document.getElementById('btnQuote').addEventListener('click',()=>{
+  if(!placed.length){ alert('Nejdřív si poskládej sestavu — pak ji můžeš poslat.'); return; }
+  window.location.href=`mailto:${KONTAKT}?subject=${encodeURIComponent('Poptávka — UnityHouses konfigurátor')}&body=${encodeURIComponent(quoteText())}`;
+});
+document.getElementById('btnShot').addEventListener('click',()=>{
+  renderer.render(scene,camera);
+  const a=document.createElement('a'); a.download='unityhouses-navrh.png'; a.href=renderer.domElement.toDataURL('image/png'); a.click();
+});
+document.getElementById('ledgerToggle').addEventListener('click',()=>document.getElementById('ledger').classList.toggle('hidden'));
+
+/* view popover */
+const viewBtn=document.getElementById('viewBtn'), viewpop=document.getElementById('viewpop');
+viewBtn.addEventListener('click', e=>{ e.stopPropagation(); viewpop.classList.toggle('open'); });
+document.addEventListener('click', e=>{ if(!viewpop.contains(e.target) && e.target!==viewBtn) viewpop.classList.remove('open'); });
+document.querySelectorAll('#styleSeg button').forEach(b=>b.addEventListener('click',()=>{
+  document.querySelectorAll('#styleSeg button').forEach(x=>x.classList.toggle('on', x===b));
+  setWhite(b.dataset.style==='white');
+}));
+document.getElementById('lightSlider').addEventListener('input', e=>setLight(e.target.value/100));
+document.getElementById('gridToggle').addEventListener('change', e=>{ gridOn=e.target.checked; grid.visible=gridOn && !whiteMode; });
+document.getElementById('shadowToggle').addEventListener('change', e=>setShadows(e.target.checked));
+
+/* klávesy */
+addEventListener('keydown', e=>{
+  if(e.target.tagName==='INPUT') return;
+  if(e.key==='Delete'||e.key==='Backspace'){ if(selected){ deleteObject(selected); e.preventDefault(); } }
+  else if(e.key==='r'||e.key==='R'){ if(selected){ selected.rotation.y+=Math.PI/12; if(selBox) selBox.update(); } }
+  else if(e.key==='Escape'){ select(null); }
+});
+
+document.getElementById('btnStart').addEventListener('click',()=>document.getElementById('scrim').classList.add('gone'));
+
+/* cenové štítky nástrojů */
+const px=(k,v)=>{ const e=document.querySelector(`[data-px="${k}"]`); if(e) e.textContent=v; };
+const M=n=>(n/1e6).toFixed(2).replace('.',',')+'M';
+const K=n=>(n/1000)+'k';
+px('mini', M(houseBase('mini'))); px('one', M(houseBase('one'))); px('plus', M(houseBase('plus')));
+px('terrace', K(CONFIG.cenaTerasyM2)+'/m²'); px('paving', K(CONFIG.cenaZpevneneM2)+'/m²');
+px('pergola', K(CONFIG.cenaPristresku)); px('plot', K(CONFIG.cenaPlotuBm)+'/bm');
+px('car','—'); px('moto','—'); px('tree','—'); px('zelen','—');
+
+setTool('select');
+
+/* RESIZE + LOOP */
+addEventListener('resize',()=>{ camera.aspect=innerWidth/innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth,innerHeight); });
+(function loop(){ requestAnimationFrame(loop); renderer.render(scene,camera); })();
+</script>
+</body>
+</html>

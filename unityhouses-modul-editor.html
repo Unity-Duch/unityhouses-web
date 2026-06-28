@@ -1,0 +1,896 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>UnityHouses — Modulový editor</title>
+<style>
+  :root{
+    --bg:#15161a; --panel:#1c1d22; --panel2:#23242a; --line:#34353c;
+    --txt:#e6e4df; --txt2:#a6a59f; --oak:#c49a5e; --accent:#ffb347;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--txt);overflow:hidden}
+  #app{display:flex;height:100%}
+  #panel{width:300px;min-width:300px;height:100%;background:var(--panel);border-right:1px solid var(--line);overflow-y:auto;padding:14px 14px 50px}
+  #viewport{flex:1;position:relative;min-width:0}
+  canvas{display:block;width:100%;height:100%}
+  #plan{position:absolute;inset:0;display:none;background:#efece6;cursor:crosshair}
+  h1{font-size:15px;letter-spacing:.5px;margin:2px 0 2px;text-transform:uppercase}
+  .sub{font-size:11px;color:var(--txt2);margin:0 0 14px;line-height:1.45}
+  .sub b{color:var(--txt)}
+  .sec{margin:0 0 15px}
+  .sec>label{display:block;font-size:10px;letter-spacing:1.2px;text-transform:uppercase;color:var(--txt2);margin:0 0 7px}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+  .grid3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px}
+  button{font:inherit;font-size:12px;color:var(--txt);background:var(--panel2);border:1px solid var(--line);border-radius:7px;padding:9px 8px;cursor:pointer;transition:.12s;text-align:center;line-height:1.2}
+  button:hover{border-color:#4d4e57;background:#2a2b32}
+  button.active{background:var(--accent);color:#161616;border-color:var(--accent);font-weight:600}
+  button.mode{padding:11px 8px;font-weight:600}
+  button.disabled{opacity:.32;pointer-events:none}
+  .row{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px;color:var(--txt2);padding:5px 0}
+  input[type=range]{width:120px;accent-color:var(--accent)}
+  input[type=checkbox]{width:16px;height:16px;accent-color:var(--accent)}
+  .stat{font-size:12px;color:var(--oak);background:var(--panel2);border:1px solid var(--line);border-radius:7px;padding:9px 10px;margin-top:2px}
+  .hint{font-size:11px;color:var(--txt2);line-height:1.5;margin-top:6px}
+  .hint b{color:var(--txt)}
+  .badge{display:inline-block;width:10px;height:10px;border-radius:2px;vertical-align:middle;margin-right:5px}
+  .overlay{position:absolute;top:12px;left:12px;background:rgba(20,21,26,.72);backdrop-filter:blur(6px);border:1px solid var(--line);border-radius:8px;padding:8px 12px;font-size:12px;color:var(--txt2);pointer-events:none}
+  .overlay.lite{background:rgba(255,255,255,.82);color:#444;border-color:#cfcabd}
+  .overlay b{color:var(--accent)}
+  .overlay.lite b{color:#c2740d}
+  .divider{height:1px;background:var(--line);margin:14px 0}
+  #inspector{display:none;background:var(--panel2);border:1px solid var(--accent);border-radius:8px;padding:11px 12px;margin:0 0 15px}
+  #inspector h3{margin:0 0 9px;font-size:11px;letter-spacing:1px;text-transform:uppercase;color:var(--accent)}
+  .insp-row{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 7px;font-size:12px;color:var(--txt2)}
+  .insp-row input[type=number]{width:96px;font:inherit;font-size:12px;color:var(--txt);background:#15161a;border:1px solid var(--line);border-radius:6px;padding:6px 8px;text-align:right}
+  .insp-row input[type=number]:focus{border-color:var(--accent);outline:none}
+  #inspector .del{width:100%;margin-top:4px;border-color:#5a3030;color:#e8b0b0}
+  #inspector .del:hover{background:#3a2020}
+  /* ---- KALKULACE CENY ---- */
+  #price{background:linear-gradient(180deg,#201d16,#1a1813);border:1px solid #3a3326;border-radius:9px;padding:12px 13px;margin:0 0 14px}
+  #price h3{margin:0 0 9px;font-size:10px;letter-spacing:1.2px;text-transform:uppercase;color:var(--accent)}
+  .prow{display:flex;align-items:baseline;justify-content:space-between;gap:8px;font-size:12px;color:var(--txt2);padding:3px 0}
+  .prow .pv{font-variant-numeric:tabular-nums;color:var(--txt);white-space:nowrap}
+  .prow.sub .pn{padding-left:9px;color:#8b887f;font-size:11px}
+  .prow.sub .pv{color:#b6b2a8;font-size:11px}
+  .pline{height:1px;background:#3a3326;margin:8px 0}
+  .ptot{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
+  .ptot .pn{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--txt2)}
+  .ptot .pv{font-size:20px;font-weight:700;color:var(--accent);font-variant-numeric:tabular-nums}
+  .pgross{display:flex;align-items:baseline;justify-content:space-between;font-size:11px;color:#8b887f;margin-top:3px}
+  .pgross b{color:var(--txt);font-weight:600}
+  .pnote{font-size:10px;color:#6f6c64;line-height:1.5;margin-top:9px}
+</style>
+</head>
+<body>
+<div id="app">
+  <aside id="panel">
+    <h1>UnityHouses · Modul</h1>
+    <p class="sub">Moduly <b>4,1 × 4,1 m</b>, výška 3 m, plochá střecha, přesah <b>800 mm</b>. Hmotu skládej ve 3D, dispozici (příčky 0,1 m, nábytek, otvory, kóty) řeš v <b>půdorysu</b>.</p>
+
+    <div class="sec">
+      <label>Režim</label>
+      <div class="grid">
+        <button class="mode active" id="m3d">3D model</button>
+        <button class="mode" id="mplan">Půdorys +1 m</button>
+      </div>
+    </div>
+
+    <div class="sec">
+      <label>Nástroj</label>
+      <div class="grid3">
+        <button class="tool active" data-tool="module" data-modes="3d,plan">Modul ⬛</button>
+        <button class="tool" data-tool="door"      data-modes="3d,plan">Dveře 🚪</button>
+        <button class="tool" data-tool="window"    data-modes="3d,plan">Okno ▭</button>
+        <button class="tool" data-tool="partition" data-modes="plan">Příčka │</button>
+        <button class="tool" data-tool="select"    data-modes="plan">Výběr ✥</button>
+        <button class="tool" data-tool="erase"     data-modes="3d,plan">Guma ⌫</button>
+      </div>
+      <p class="hint" id="toolHint"></p>
+    </div>
+
+    <div id="inspector">
+      <h3 id="inspTitle">Vybraný prvek</h3>
+      <div id="inspBody"></div>
+    </div>
+
+    <div class="sec">
+      <label>Typ dveří</label>
+      <div class="grid3">
+        <button class="dtype active" data-dtype="single">Jednokř.</button>
+        <button class="dtype" data-dtype="double">Dvoukř.</button>
+        <button class="dtype" data-dtype="sliding">Posuvné</button>
+      </div>
+    </div>
+
+    <div class="sec">
+      <label>Typ oken</label>
+      <div class="grid3">
+        <button class="wtype" data-wtype="small">Malé</button>
+        <button class="wtype active" data-wtype="standard">Standard</button>
+        <button class="wtype" data-wtype="french">Francouz.</button>
+      </div>
+    </div>
+
+    <div class="sec">
+      <label>Nábytek (jen v půdorysu)</label>
+      <div class="grid3">
+        <button class="furn" data-furn="sofa2" data-modes="plan">Pohovka 2</button>
+        <button class="furn" data-furn="sofa3" data-modes="plan">Pohovka 3</button>
+        <button class="furn" data-furn="sofaL" data-modes="plan">Rohová</button>
+        <button class="furn" data-furn="tv"    data-modes="plan">TV</button>
+        <button class="furn" data-furn="table" data-modes="plan">Stůl</button>
+      </div>
+    </div>
+
+    <div class="sec">
+      <label>Předlohy</label>
+      <div class="grid3">
+        <button data-preset="studio">Studio</button>
+        <button data-preset="linka">Linka 2</button>
+        <button data-preset="paralel3">Paral. 3</button>
+        <button data-preset="L3">Tvar L</button>
+        <button data-preset="kompakt4">Kompakt 4</button>
+        <button data-preset="kriz">Kříž 5</button>
+        <button data-preset="U5">Tvar U</button>
+        <button data-preset="T4">Tvar T</button>
+        <button data-preset="atrium">Atrium</button>
+      </div>
+    </div>
+
+    <div class="sec">
+      <label>Zobrazení</label>
+      <div class="grid">
+        <button id="viewPlan">Půdorys ⬇</button>
+        <button id="viewIso">3D pohled ⬔</button>
+      </div>
+      <div class="row"><span>Sundat střechu (řez)</span><input type="checkbox" id="roofoff"></div>
+      <div class="row"><span>Kóty (2D)</span><input type="checkbox" id="dims" checked></div>
+      <div class="row"><span>Intenzita světla</span><input type="range" id="light" min="0.2" max="2.2" step="0.05" value="1.05"></div>
+      <div class="row"><span>Mřížka</span><input type="checkbox" id="grid" checked></div>
+      <div class="row"><span>Stíny</span><input type="checkbox" id="shadow" checked></div>
+      <div class="row"><span>Bílý model</span><input type="checkbox" id="white"></div>
+    </div>
+
+    <div class="sec">
+      <label>Export / Soubor</label>
+      <div class="grid">
+        <button id="copy">Kopírovat JSON</button>
+        <button id="download">Stáhnout JSON</button>
+        <button id="load">Načíst JSON</button>
+        <button id="clear">Vyčistit ✕</button>
+      </div>
+      <input type="file" id="file" accept=".json,application/json" style="display:none">
+    </div>
+
+    <div id="price">
+      <h3>Orientační cena modulu</h3>
+      <div id="priceBody"></div>
+      <p class="pnote">Orientační kalkulace bez dopravy, základů a přípojek. Ceny upravíš v <b>assets/uh-pricing.js</b>.</p>
+    </div>
+
+    <div class="divider"></div>
+    <div class="stat" id="stat">Moduly: 0</div>
+    <p class="hint" style="margin-top:10px">
+      <span class="badge" style="background:#2f3033"></span>charcoal ocel · <span class="badge" style="background:#c49a5e"></span>dub · <span class="badge" style="background:#1c1d1f"></span>sloupy
+    </p>
+  </aside>
+
+  <div id="viewport">
+    <canvas id="c"></canvas>
+    <canvas id="plan"></canvas>
+    <div class="overlay" id="overlay">Režim: <b id="ovMode">3D</b> · Nástroj: <b id="ovTool">Modul</b></div>
+  </div>
+</div>
+
+<script src="assets/three.min.js"></script>
+<script src="assets/uh-pricing.js"></script>
+<script src="assets/uh-module.js"></script>
+<script>
+/* ============================================================
+   UnityHouses — Modulový editor v3
+   3D hmota + 2D půdorysný řez +1 m · kóty · číselná editace otvorů/prvků
+   3D řez (sundání střechy) · přesah střechy 800 mm
+   Three.js r128 · jednosouborové · vlastní orbit
+   POZOR: Object3D.position je read-only -> vždy .position.set()
+   ============================================================ */
+
+const CONFIG = {
+  grid:   { cell: 4.1, height: 3.0 },
+  wall:   { thickness: 0.15, overhang: 0.80 },   /* přesah střechy 800 mm */
+  post:   { size: 0.22, overhang: 0.12 },
+  partition: { thickness: 0.10, snap: 0.10 },
+  roofT:  0.18, floorT: 0.22, sectionH: 1.0,
+  colors: { ext:0x2f3033, oak:0xc49a5e, post:0x1c1d1f, roof:0x232427,
+            floor:0x3c3d40, glass:0xaad4e2, door:0x6b6c70, white:0xeae7e1,
+            furn:0x8a8782, furnDark:0x202024, wood:0x9c7b4f }
+};
+let S = CONFIG.grid.cell, H = CONFIG.grid.height;
+const clamp = (v,a,b)=>Math.max(a,Math.min(b,v));
+
+const DOORS = {
+  single:  {w:0.90, h:2.10, label:'Jednokřídlé'},
+  double:  {w:1.60, h:2.10, label:'Dvoukřídlé'},
+  sliding: {w:2.40, h:2.30, label:'Posuvné HS'}
+};
+const WINDOWS = {
+  small:    {w:1.00, h:1.00, sill:1.20, label:'Malé'},
+  standard: {w:1.50, h:1.20, sill:0.90, label:'Standardní'},
+  french:   {w:2.00, h:2.30, sill:0.00, label:'Francouzské'}
+};
+const FURN = {
+  sofa2: {w:1.60, d:0.85, label:'Pohovka 2M'},
+  sofa3: {w:2.10, d:0.90, label:'Pohovka 3M'},
+  sofaL: {w:2.40, d:1.60, label:'Rohová sedačka'},
+  tv:    {w:1.40, d:0.40, label:'TV stěna'},
+  table: {w:1.60, d:0.90, label:'Jídelní stůl'}
+};
+
+const state = {
+  cells: new Set(),     // "i,j"
+  edges: new Map(),     // "V:i:j"/"H:i:j" -> {kind:'door'|'window', v, off}
+  partitions: [],       // {x1,y1,x2,y2, door?:{v}}
+  furniture: [],        // {type,x,y,rot}
+  tool:'module', doorType:'single', windowType:'standard', furnType:'sofa2',
+  roofOff:false, dims:true
+};
+let mode = '3d';
+let lastTopo = {ext:[], posts:[]};
+
+/* ===================== 3D ČÁST ===================== */
+const M = (c,o={}) => new THREE.MeshStandardMaterial(Object.assign({color:c, roughness:0.8, metalness:0.1}, o));
+const MAT = {
+  ext:M(CONFIG.colors.ext,{roughness:0.7,metalness:0.28}), oak:M(CONFIG.colors.oak,{roughness:0.85}),
+  post:M(CONFIG.colors.post,{roughness:0.55,metalness:0.45}), roof:M(CONFIG.colors.roof,{roughness:0.8,metalness:0.2}),
+  floor:M(CONFIG.colors.floor,{roughness:0.95}), door:M(CONFIG.colors.door,{roughness:0.5,metalness:0.3}),
+  furn:M(CONFIG.colors.furn,{roughness:0.9}), furnDark:M(CONFIG.colors.furnDark,{roughness:0.4}), wood:M(CONFIG.colors.wood,{roughness:0.7}),
+  glass:new THREE.MeshStandardMaterial({color:CONFIG.colors.glass,roughness:0.08,metalness:0,transparent:true,opacity:0.38}),
+  pick:new THREE.MeshBasicMaterial({visible:false})
+};
+const whiteMat = M(CONFIG.colors.white,{roughness:0.9,metalness:0});
+let whiteMode = false;
+const sm = n => whiteMode ? whiteMat : MAT[n];
+function wallMats(interiorIndex,isPartition){
+  if(whiteMode) return Array(6).fill(whiteMat);
+  if(isPartition) return Array(6).fill(MAT.oak);
+  const a=[MAT.ext,MAT.ext,MAT.ext,MAT.ext,MAT.ext,MAT.ext]; a[interiorIndex]=MAT.oak; return a;
+}
+
+const canvas = document.getElementById('c');
+const viewport = document.getElementById('viewport');
+const renderer = new THREE.WebGLRenderer({canvas, antialias:true});
+renderer.setPixelRatio(Math.min(window.devicePixelRatio,2));
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+const scene = new THREE.Scene(); scene.background = new THREE.Color(0x15161a);
+const camera = new THREE.PerspectiveCamera(45,1,0.1,4000);
+const hemi=new THREE.HemisphereLight(0xffffff,0x3a3a42,0.55); scene.add(hemi);
+scene.add(new THREE.AmbientLight(0xffffff,0.22));
+const dir=new THREE.DirectionalLight(0xffffff,1.05); dir.position.set(22,34,14); dir.castShadow=true;
+dir.shadow.mapSize.set(2048,2048); dir.shadow.camera.near=1; dir.shadow.camera.far=160;
+dir.shadow.camera.left=-50; dir.shadow.camera.right=50; dir.shadow.camera.top=50; dir.shadow.camera.bottom=-50; scene.add(dir);
+const ground=new THREE.Mesh(new THREE.PlaneGeometry(800,800), new THREE.ShadowMaterial({opacity:0.26}));
+ground.rotation.x=-Math.PI/2; ground.position.set(0,-CONFIG.floorT-0.001,0); ground.receiveShadow=true; scene.add(ground);
+const N=20; const gh=new THREE.GridHelper(N*S,N,0x3a3b42,0x2c2d33); gh.position.set(0,0.001,0); scene.add(gh);
+const houseGroup=new THREE.Group(); scene.add(houseGroup);
+const hoverMesh=new THREE.Mesh(new THREE.BoxGeometry(1,0.06,1), new THREE.MeshBasicMaterial({color:CONFIG.colors.glass,transparent:true,opacity:0.30,depthWrite:false}));
+hoverMesh.visible=false; scene.add(hoverMesh);
+
+const cam={target:new THREE.Vector3(0,1.2,0),radius:30,theta:Math.PI*0.28,phi:Math.PI*0.34};
+function updateCamera(){const{radius:r,theta:t,phi:p,target:g}=cam;
+  camera.position.set(g.x+r*Math.sin(p)*Math.sin(t), g.y+r*Math.cos(p), g.z+r*Math.sin(p)*Math.cos(t)); camera.lookAt(g);}
+
+const raycaster=new THREE.Raycaster();
+const pickPlane=new THREE.Mesh(new THREE.PlaneGeometry(20000,20000),MAT.pick);
+pickPlane.rotation.x=-Math.PI/2; pickPlane.updateMatrixWorld(true);
+let edgePickers=[];
+function rayHit(arr,ev){const r=renderer.domElement.getBoundingClientRect();
+  const x=((ev.clientX-r.left)/r.width)*2-1, y=-((ev.clientY-r.top)/r.height)*2+1;
+  raycaster.setFromCamera({x,y},camera); const h=raycaster.intersectObjects(arr,false); return h.length?h[0]:null;}
+
+function disposeGroup(g){for(let i=g.children.length-1;i>=0;i--){const c=g.children[i];
+  if(c.geometry)c.geometry.dispose(); if(c.children&&c.children.length){disposeGroup(c);} g.remove(c);}}
+
+function panelToBox(e,u0,u1,y0,y1,t,mat){
+  const w=u1-u0,h=y1-y0,uc=(u0+u1)/2,yc=(y0+y1)/2;
+  const geo=(e.o==='V')?new THREE.BoxGeometry(t,h,w):new THREE.BoxGeometry(w,h,t);
+  const mesh=new THREE.Mesh(geo,mat); let x,z;
+  if(e.o==='V'){x=e.i*S; z=e.j*S+S/2+uc;} else {z=e.j*S; x=e.i*S+S/2+uc;}
+  mesh.position.set(x,yc,z); mesh.castShadow=true; mesh.receiveShadow=true; return mesh;
+}
+
+function enumerateEdges(){
+  const ext=[],seen=new Set();
+  for(const c of state.cells){const[i,j]=c.split(',').map(Number);
+    const list=[{o:'V',i,j},{o:'V',i:i+1,j},{o:'H',i,j},{o:'H',i,j:j+1}];
+    for(const e of list){const k=e.o+':'+e.i+':'+e.j; if(seen.has(k))continue; seen.add(k);
+      let a,b; if(e.o==='V'){a=(e.i-1)+','+e.j;b=e.i+','+e.j;}else{a=e.i+','+(e.j-1);b=e.i+','+e.j;}
+      const oa=state.cells.has(a),ob=state.cells.has(b);
+      if(oa&&ob){/* vnitřní hrana = otevřeno */} else ext.push({e,k,plus:ob});
+    }}
+  return ext;
+}
+function enumeratePosts(){const nodes=new Set();
+  for(const c of state.cells){const[i,j]=c.split(',').map(Number);
+    [[i,j],[i+1,j],[i,j+1],[i+1,j+1]].forEach(([a,b])=>nodes.add(a+','+b));}
+  return [...nodes].map(s=>s.split(',').map(Number));}
+function cleanupEdges(ext){const valid=new Set(ext.map(r=>r.k));
+  for(const k of [...state.edges.keys()]) if(!valid.has(k)) state.edges.delete(k);}
+
+/* posun otvoru podél stěny: c = clamp(off, ±(W/2 - w/2)) */
+function openingCenter(off,w){ const lim=Math.max(0,S/2 - w/2); return clamp(off||0,-lim,lim); }
+
+function buildEdge(rec){
+  const e=rec.e, val=state.edges.get(rec.k), W=S;
+  const interiorIndex=(e.o==='V')?(rec.plus?0:1):(rec.plus?4:5);
+  const add=(u0,u1,y0,y1)=>houseGroup.add(panelToBox(e,u0,u1,y0,y1,CONFIG.wall.thickness,wallMats(interiorIndex,false)));
+  if(!val){ add(-W/2,W/2,0,H); return; }
+  if(val.kind==='door'){
+    const dz=DOORS[val.v]||DOORS.single, w=Math.min(dz.w,W-0.2), h=Math.min(dz.h,H), c=openingCenter(val.off,w);
+    add(-W/2,c-w/2,0,H); add(c+w/2,W/2,0,H); add(c-w/2,c+w/2,h,H);
+    if(val.v==='sliding'){const g=panelToBox(e,c-w/2,c+w/2,0,h,0.05,MAT.glass);g.castShadow=false;houseGroup.add(g);}
+    else houseGroup.add(panelToBox(e,c-w/2,c+w/2,0,h,0.06,sm('door')));
+  } else {
+    const wz=WINDOWS[val.v]||WINDOWS.standard, w=Math.min(wz.w,W-0.2), h=wz.h, sl=Math.max(0,Math.min(wz.sill,H-h)), c=openingCenter(val.off,w);
+    add(-W/2,c-w/2,0,H); add(c+w/2,W/2,0,H);
+    if(sl>0.01) add(c-w/2,c+w/2,0,sl);
+    if(sl+h<H-0.01) add(c-w/2,c+w/2,sl+h,H);
+    const g=panelToBox(e,c-w/2,c+w/2,sl,sl+h,0.05,MAT.glass); g.castShadow=false; houseGroup.add(g);
+  }
+}
+function buildRoofsFloors(){const ov=CONFIG.wall.overhang, rT=CONFIG.roofT, fT=CONFIG.floorT;
+  for(const c of state.cells){const[i,j]=c.split(',').map(Number);
+    let x0=i*S,x1=(i+1)*S,z0=j*S,z1=(j+1)*S;
+    if(!state.cells.has((i-1)+','+j))x0-=ov; if(!state.cells.has((i+1)+','+j))x1+=ov;
+    if(!state.cells.has(i+','+(j-1)))z0-=ov; if(!state.cells.has(i+','+(j+1)))z1+=ov;
+    if(!state.roofOff){
+      const roof=new THREE.Mesh(new THREE.BoxGeometry(x1-x0,rT,z1-z0),sm('roof'));
+      roof.position.set((x0+x1)/2,H+rT/2,(z0+z1)/2); roof.castShadow=true; roof.receiveShadow=true; houseGroup.add(roof);
+    }
+    const fl=new THREE.Mesh(new THREE.BoxGeometry(S,fT,S),sm('floor'));
+    fl.position.set(i*S+S/2,-fT/2,j*S+S/2); fl.receiveShadow=true; houseGroup.add(fl);
+  }}
+function buildPosts(){const P=CONFIG.post.size, ov=CONFIG.post.overhang;
+  for(const[i,j] of enumeratePosts()){const col=new THREE.Mesh(new THREE.BoxGeometry(P,H+2*ov,P),sm('post'));
+    col.position.set(i*S,H/2,j*S); col.castShadow=true; col.receiveShadow=true; houseGroup.add(col);}}
+
+function buildPartition(p){
+  const T=CONFIG.partition.thickness, h=H, mat=whiteMode?whiteMat:MAT.oak;
+  const dx=p.x2-p.x1, dy=p.y2-p.y1, L=Math.hypot(dx,dy); if(L<0.06) return;
+  const ang=Math.atan2(-dy,dx), cx=(p.x1+p.x2)/2, cz=(p.y1+p.y2)/2;
+  const place=(lx,ly,w,hh)=>{if(w<=0||hh<=0)return; const m=new THREE.Mesh(new THREE.BoxGeometry(w,hh,T),mat);
+    m.position.set(cx+lx*Math.cos(ang), ly, cz - lx*Math.sin(ang)); m.rotation.set(0,ang,0);
+    m.castShadow=true; m.receiveShadow=true; houseGroup.add(m);};
+  if(!p.door){ place(0,h/2,L,h); return; }
+  const dz=DOORS[p.door.v]||DOORS.single, dw=Math.min(dz.w,L-0.1), dh=Math.min(dz.h,h);
+  const sideL=(L/2 - dw/2);
+  place(-(dw/2 + sideL/2), h/2, sideL, h);
+  place( (dw/2 + sideL/2), h/2, sideL, h);
+  place(0, (dh+h)/2, dw, h-dh);
+}
+function buildFurniture(f){
+  const g=new THREE.Group();
+  const fab=whiteMode?whiteMat:MAT.furn, dark=whiteMode?whiteMat:MAT.furnDark, wood=whiteMode?whiteMat:MAT.wood;
+  const box=(w,hh,d,mat,x,y,z)=>{const m=new THREE.Mesh(new THREE.BoxGeometry(w,hh,d),mat);m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;g.add(m);};
+  if(f.type==='sofa2'||f.type==='sofa3'){const {w,d}=FURN[f.type];
+    box(w,0.35,d,fab,0,0.2,0); box(w,0.5,0.16,fab,0,0.45,-(d/2-0.08));
+    box(0.16,0.45,d,fab,-(w/2-0.08),0.4,0); box(0.16,0.45,d,fab,(w/2-0.08),0.4,0);
+  } else if(f.type==='sofaL'){const w=FURN.sofaL.w,d=FURN.sofaL.d,a=0.85;
+    box(w,0.35,a,fab,0,0.2,-(d/2-a/2)); box(a,0.35,d-a,fab,-(w/2-a/2),0.2,(a/2));
+    box(w,0.5,0.16,fab,0,0.45,-(d/2-0.08)); box(0.16,0.5,d,fab,-(w/2-0.08),0.45,0);
+  } else if(f.type==='tv'){ box(1.4,0.45,0.4,wood,0,0.225,0); box(1.1,0.62,0.04,dark,0,0.78,-0.16);
+  } else if(f.type==='table'){ box(1.6,0.05,0.9,wood,0,0.74,0);
+    [[-0.7,-0.35],[0.7,-0.35],[-0.7,0.35],[0.7,0.35]].forEach(([x,z])=>box(0.07,0.72,0.07,wood,x,0.36,z));
+  }
+  g.position.set(f.x,0,f.y); g.rotation.set(0,-f.rot*Math.PI/180,0); houseGroup.add(g);
+}
+
+function rebuildEdgePickers(ext){edgePickers=[];
+  for(const rec of ext){const e=rec.e;
+    const geo=(e.o==='V')?new THREE.BoxGeometry(0.35,H,S):new THREE.BoxGeometry(S,H,0.35);
+    const mesh=new THREE.Mesh(geo,MAT.pick); let x,z;
+    if(e.o==='V'){x=e.i*S;z=e.j*S+S/2;}else{z=e.j*S;x=e.i*S+S/2;}
+    mesh.position.set(x,H/2,z); mesh.userData={key:rec.k,edge:e}; mesh.updateMatrixWorld(true); edgePickers.push(mesh);}}
+
+function buildHouse(){
+  disposeGroup(houseGroup);
+  const ext=enumerateEdges(); cleanupEdges(ext);
+  lastTopo={ext, posts:enumeratePosts()};
+  buildRoofsFloors(); buildPosts();
+  ext.forEach(buildEdge);
+  state.partitions.forEach(buildPartition);
+  state.furniture.forEach(buildFurniture);
+  rebuildEdgePickers(ext); updateStats(); renderPrice();
+  if(mode==='plan') planFitMaybe();
+}
+
+/* 3D interakce */
+function toggleCell(i,j){const k=i+','+j; state.cells.has(k)?state.cells.delete(k):state.cells.add(k); buildHouse();}
+function setOpeningOnEdge(key,kind){
+  if(kind==='door') state.edges.set(key,{kind:'door',v:state.doorType,off:0});
+  else if(kind==='window') state.edges.set(key,{kind:'window',v:state.windowType,off:0});
+  else if(kind==='erase') state.edges.delete(key);
+  buildHouse();
+}
+function editClick3D(ev){
+  if(state.tool==='module'){const hit=rayHit([pickPlane],ev);
+    if(hit){toggleCell(Math.floor(hit.point.x/S),Math.floor(hit.point.z/S));}}
+  else if(['door','window','erase'].includes(state.tool)){
+    const hit=rayHit(edgePickers,ev); if(hit) setOpeningOnEdge(hit.object.userData.key,state.tool);}
+}
+function hover3D(ev){
+  if(state.tool==='module'){const hit=rayHit([pickPlane],ev);
+    if(hit){const i=Math.floor(hit.point.x/S),j=Math.floor(hit.point.z/S);
+      hoverMesh.geometry.dispose(); hoverMesh.geometry=new THREE.BoxGeometry(S*0.96,0.08,S*0.96);
+      hoverMesh.position.set(i*S+S/2,0.04,j*S+S/2); hoverMesh.visible=true;} else hoverMesh.visible=false;}
+  else if(['door','window','erase'].includes(state.tool)){const hit=rayHit(edgePickers,ev);
+    if(hit){const e=hit.object.userData.edge; hoverMesh.geometry.dispose();
+      hoverMesh.geometry=(e.o==='V')?new THREE.BoxGeometry(0.28,H,S):new THREE.BoxGeometry(S,H,0.28);
+      let x,z; if(e.o==='V'){x=e.i*S;z=e.j*S+S/2;}else{z=e.j*S;x=e.i*S+S/2;}
+      hoverMesh.position.set(x,H/2,z); hoverMesh.visible=true;} else hoverMesh.visible=false;}
+  else hoverMesh.visible=false;
+}
+let dragBtn=null,last={x:0,y:0},moved=0;
+canvas.addEventListener('pointerdown',e=>{dragBtn=e.button;last={x:e.clientX,y:e.clientY};moved=0;canvas.setPointerCapture(e.pointerId);});
+canvas.addEventListener('pointermove',e=>{
+  if(dragBtn===null){hover3D(e);return;}
+  const dx=e.clientX-last.x,dy=e.clientY-last.y;last={x:e.clientX,y:e.clientY};moved+=Math.abs(dx)+Math.abs(dy);
+  if(dragBtn===0&&!e.shiftKey){cam.theta-=dx*0.005;cam.phi=Math.max(0.05,Math.min(1.52,cam.phi-dy*0.005));updateCamera();}
+  else{const f=cam.radius*0.0016;const fwd=new THREE.Vector3().subVectors(cam.target,camera.position);fwd.y=0;fwd.normalize();
+    const right=new THREE.Vector3().crossVectors(fwd,new THREE.Vector3(0,1,0)).normalize();
+    cam.target.addScaledVector(right,-dx*f);cam.target.addScaledVector(fwd,dy*f);updateCamera();}});
+canvas.addEventListener('pointerup',e=>{const wasDrag=moved>6,b=dragBtn;dragBtn=null;if(b===0&&!wasDrag)editClick3D(e);});
+canvas.addEventListener('contextmenu',e=>e.preventDefault());
+canvas.addEventListener('wheel',e=>{e.preventDefault();cam.radius=Math.max(7,Math.min(140,cam.radius*(1+Math.sign(e.deltaY)*0.1)));updateCamera();},{passive:false});
+
+/* ===================== 2D PŮDORYS ===================== */
+const planCanvas=document.getElementById('plan');
+const ctx=planCanvas.getContext('2d');
+const plan={scale:40, ox:0, oy:0, fitted:false};
+const PC={bg:'#efece6', wall:'#23242a', wallStroke:'#101114', col:'#101114',
+  part:'#54514c', door:'#7a4d1a', win:'#2e6f86', furn:'#5a5651', furnFill:'rgba(120,116,108,.14)',
+  g01:'#e2ddd2', g1:'#cdc8bb', gmod:'#a9a08e', txt:'#4a463d', dim:'#6b6457', accent:'#d98a1f', sel:'#d98a1f'};
+let hoverW=null, partStart=null, selIndex=-1, selType=null, planDrag=null, panStart=null, dragOff=null, pmoved=0;
+
+const snap = v => Math.round(v/CONFIG.partition.snap)*CONFIG.partition.snap;
+const w2s = (x,y)=>({x:plan.ox+x*plan.scale, y:plan.oy+y*plan.scale});
+const s2w = (sx,sy)=>({x:(sx-plan.ox)/plan.scale, y:(sy-plan.oy)/plan.scale});
+function planEvtW(e){const r=planCanvas.getBoundingClientRect();return s2w(e.clientX-r.left,e.clientY-r.top);}
+
+function planBounds(){const cells=[...state.cells].map(c=>c.split(',').map(Number));
+  if(!cells.length) return {minx:0,maxx:S,miny:0,maxy:S,ci0:0,ci1:1,cj0:0,cj1:1};
+  const i0=Math.min(...cells.map(c=>c[0])),i1=Math.max(...cells.map(c=>c[0]))+1;
+  const j0=Math.min(...cells.map(c=>c[1])),j1=Math.max(...cells.map(c=>c[1]))+1;
+  return {minx:i0*S,maxx:i1*S,miny:j0*S,maxy:j1*S,ci0:i0,ci1:i1,cj0:j0,cj1:j1};}
+function planFit(){const b=planBounds(), w=planCanvas.clientWidth, h=planCanvas.clientHeight, m=90;
+  const bw=b.maxx-b.minx||S, bh=b.maxy-b.miny||S;
+  plan.scale=Math.max(8,Math.min(120,Math.min((w-2*m)/bw,(h-2*m)/bh)));
+  plan.ox=w/2-(b.minx+b.maxx)/2*plan.scale; plan.oy=h/2-(b.miny+b.maxy)/2*plan.scale; plan.fitted=true;}
+function planFitMaybe(){ if(!plan.fitted) planFit(); }
+
+function edgeSeg(e){ return (e.o==='V')
+  ? {x1:e.i*S,y1:e.j*S,x2:e.i*S,y2:(e.j+1)*S, ux:0,uy:1, nx:1,ny:0}
+  : {x1:e.i*S,y1:e.j*S,x2:(e.i+1)*S,y2:e.j*S, ux:1,uy:0, nx:0,ny:1};}
+
+function fillBand(seg,T,t0,t1,fill,stroke){
+  const ax=seg.x1+(seg.x2-seg.x1)*t0, ay=seg.y1+(seg.y2-seg.y1)*t0;
+  const bx=seg.x1+(seg.x2-seg.x1)*t1, by=seg.y1+(seg.y2-seg.y1)*t1;
+  const hx=seg.nx*T/2, hy=seg.ny*T/2;
+  const p1=w2s(ax-hx,ay-hy),p2=w2s(bx-hx,by-hy),p3=w2s(bx+hx,by+hy),p4=w2s(ax+hx,ay+hy);
+  ctx.beginPath();ctx.moveTo(p1.x,p1.y);ctx.lineTo(p2.x,p2.y);ctx.lineTo(p3.x,p3.y);ctx.lineTo(p4.x,p4.y);ctx.closePath();
+  if(fill){ctx.fillStyle=fill;ctx.fill();} if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=1;ctx.stroke();}}
+
+function drawDoor(cx,cy,ux,uy,nx,ny,w,type){
+  ctx.strokeStyle=PC.door; ctx.lineWidth=1.5;
+  const leaf=(hx,hy,dirux,diruy,lw)=>{
+    const ox=hx+nx*lw, oy=hy+ny*lw, cxp=hx+dirux*lw, cyp=hy+diruy*lw;
+    const hs=w2s(hx,hy),os=w2s(ox,oy),cs=w2s(cxp,cyp);
+    ctx.beginPath();ctx.moveTo(hs.x,hs.y);ctx.lineTo(os.x,os.y);ctx.stroke();
+    const a0=Math.atan2(cs.y-hs.y,cs.x-hs.x), a1=Math.atan2(os.y-hs.y,os.x-hs.x), r=Math.hypot(os.x-hs.x,os.y-hs.y);
+    let d=a1-a0; while(d>Math.PI)d-=2*Math.PI; while(d<-Math.PI)d+=2*Math.PI;
+    ctx.beginPath();ctx.arc(hs.x,hs.y,r,a0,a0+d,d<0);ctx.stroke();};
+  if(type==='double'){ leaf(cx-ux*w/2,cy-uy*w/2, ux,uy, w/2); leaf(cx+ux*w/2,cy+uy*w/2, -ux,-uy, w/2); }
+  else if(type==='sliding'){ const o=0.06;
+    const a=w2s(cx-ux*w/2+nx*o,cy-uy*w/2+ny*o), b=w2s(cx+ux*w/2+nx*o,cy+uy*w/2+ny*o);
+    ctx.lineWidth=2.4; ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke(); ctx.lineWidth=1.5;}
+  else { leaf(cx-ux*w/2,cy-uy*w/2, ux,uy, w); }
+}
+function drawWin(seg,cx,cy,w){const T=CONFIG.wall.thickness; ctx.strokeStyle=PC.win;
+  for(const off of [-T/2,0,T/2]){ctx.lineWidth=off===0?1.0:1.4;
+    const a=w2s(cx-seg.ux*w/2+seg.nx*off,cy-seg.uy*w/2+seg.ny*off), b=w2s(cx+seg.ux*w/2+seg.nx*off,cy+seg.uy*w/2+seg.ny*off);
+    ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke();}}
+
+function drawExtWall(rec){const e=rec.e, seg=edgeSeg(e), val=state.edges.get(rec.k), T=CONFIG.wall.thickness;
+  const L=Math.hypot(seg.x2-seg.x1,seg.y2-seg.y1);
+  if(!val){ fillBand(seg,T,0,1,PC.wall,PC.wallStroke); return; }
+  const dz=(val.kind==='door')?(DOORS[val.v]||DOORS.single):(WINDOWS[val.v]||WINDOWS.standard);
+  const w=Math.min(dz.w,L-0.2), c=openingCenter(val.off,w), tc=0.5+c/L, g=w/L, t0=tc-g/2, t1=tc+g/2;
+  fillBand(seg,T,0,t0,PC.wall,PC.wallStroke); fillBand(seg,T,t1,1,PC.wall,PC.wallStroke);
+  const cx=seg.x1+(seg.x2-seg.x1)*tc, cy=seg.y1+(seg.y2-seg.y1)*tc;
+  if(val.kind==='door'){const inSign=rec.plus?1:-1; drawDoor(cx,cy,seg.ux,seg.uy,seg.nx*inSign,seg.ny*inSign,w,val.v);}
+  else drawWin(seg,cx,cy,w);
+  if(selType==='edge'&&selIndex===rec.k){const s=w2s(cx,cy);
+    ctx.strokeStyle=PC.sel;ctx.lineWidth=2;ctx.beginPath();ctx.arc(s.x,s.y,9,0,7);ctx.stroke();}
+}
+function drawPartition(p,i){const T=CONFIG.partition.thickness;
+  const dx=p.x2-p.x1,dy=p.y2-p.y1,L=Math.hypot(dx,dy)||1, ux=dx/L,uy=dy/L, nx=-uy,ny=ux;
+  const seg={x1:p.x1,y1:p.y1,x2:p.x2,y2:p.y2,ux,uy,nx,ny};
+  const seld=(selType==='part'&&selIndex===i);
+  if(!p.door){ fillBand(seg,T,0,1,PC.part, seld?PC.sel:PC.wallStroke); }
+  else{const dz=DOORS[p.door.v]||DOORS.single, w=Math.min(dz.w,L-0.1), g=w/L,t0=0.5-g/2,t1=0.5+g/2;
+    fillBand(seg,T,0,t0,PC.part,seld?PC.sel:PC.wallStroke); fillBand(seg,T,t1,1,PC.part,seld?PC.sel:PC.wallStroke);
+    drawDoor((p.x1+p.x2)/2,(p.y1+p.y2)/2,ux,uy,nx,ny,w,p.door.v);}
+  if(seld){const a=w2s(p.x1,p.y1),b=w2s(p.x2,p.y2);ctx.fillStyle=PC.sel;
+    [a,b].forEach(s=>{ctx.beginPath();ctx.arc(s.x,s.y,3.5,0,7);ctx.fill();});}
+}
+function drawCols(){const P=CONFIG.post.size; ctx.fillStyle=PC.col;
+  for(const[i,j] of lastTopo.posts){const s=w2s(i*S-P/2,j*S-P/2); ctx.fillRect(s.x,s.y,P*plan.scale,P*plan.scale);}}
+
+function sofaSym(w,d){ctx.beginPath();ctx.rect(-w/2,-d/2,w,d);ctx.fillStyle=PC.furnFill;ctx.fill();ctx.stroke();
+  ctx.beginPath();ctx.rect(-w/2,-d/2,w,0.16);ctx.stroke();
+  ctx.beginPath();ctx.rect(-w/2,-d/2,0.16,d);ctx.stroke();ctx.beginPath();ctx.rect(w/2-0.16,-d/2,0.16,d);ctx.stroke();
+  const seats=Math.max(2,Math.round(w/0.7)); for(let k=1;k<seats;k++){const x=-w/2+0.16+(w-0.32)*k/seats;ctx.beginPath();ctx.moveTo(x,-d/2+0.16);ctx.lineTo(x,d/2);ctx.stroke();}}
+function sofaLSym(w,d){const a=0.85;ctx.fillStyle=PC.furnFill;
+  ctx.beginPath();ctx.moveTo(-w/2,-d/2);ctx.lineTo(w/2,-d/2);ctx.lineTo(w/2,-d/2+a);ctx.lineTo(-w/2+a,-d/2+a);ctx.lineTo(-w/2+a,d/2);ctx.lineTo(-w/2,d/2);ctx.closePath();ctx.fill();ctx.stroke();
+  ctx.beginPath();ctx.rect(-w/2,-d/2,w,0.16);ctx.stroke();ctx.beginPath();ctx.rect(-w/2,-d/2,0.16,d);ctx.stroke();}
+function tvSym(w,d){ctx.beginPath();ctx.rect(-w/2,-d/2,w,d);ctx.fillStyle=PC.furnFill;ctx.fill();ctx.stroke();
+  ctx.strokeStyle=PC.win;ctx.lineWidth=2.4/plan.scale;ctx.beginPath();ctx.moveTo(-w*0.42,-d/2+0.03);ctx.lineTo(w*0.42,-d/2+0.03);ctx.stroke();ctx.strokeStyle=PC.furn;ctx.lineWidth=1.2/plan.scale;}
+function tableSym(w,d){ctx.beginPath();ctx.rect(-w/2,-d/2,w,d);ctx.fillStyle=PC.furnFill;ctx.fill();ctx.stroke();
+  const cw=0.42; const chair=(x,y)=>{ctx.beginPath();ctx.rect(x-cw/2,y-cw/2,cw,cw);ctx.stroke();};
+  chair(-w/4,-d/2-0.32);chair(w/4,-d/2-0.32);chair(-w/4,d/2+0.32);chair(w/4,d/2+0.32);chair(-w/2-0.32,0);chair(w/2+0.32,0);}
+function drawFurn(f,i){const s=w2s(f.x,f.y);
+  ctx.save();ctx.translate(s.x,s.y);ctx.rotate(f.rot*Math.PI/180);ctx.scale(plan.scale,plan.scale);
+  ctx.lineWidth=1.3/plan.scale;ctx.strokeStyle=PC.furn;
+  const {w,d}=FURN[f.type];
+  if(f.type==='sofa2'||f.type==='sofa3')sofaSym(w,d); else if(f.type==='sofaL')sofaLSym(w,d);
+  else if(f.type==='tv')tvSym(w,d); else if(f.type==='table')tableSym(w,d);
+  ctx.restore();
+  if(selType==='furn'&&selIndex===i){
+    ctx.save();ctx.translate(s.x,s.y);ctx.rotate(f.rot*Math.PI/180);
+    ctx.strokeStyle=PC.sel;ctx.setLineDash([4,3]);ctx.lineWidth=1.4;
+    const ww=FURN[f.type].w*plan.scale, dd=FURN[f.type].d*plan.scale;
+    ctx.strokeRect(-ww/2-3,-dd/2-3,ww+6,dd+6);ctx.setLineDash([]);ctx.restore();}
+}
+
+function drawGridPlan(){const w=planCanvas.clientWidth,h=planCanvas.clientHeight;
+  const tl=s2w(0,0), br=s2w(w,h);
+  const line=(step,color,lw)=>{ctx.strokeStyle=color;ctx.lineWidth=lw;
+    const x0=Math.floor(tl.x/step)*step, x1=Math.ceil(br.x/step)*step;
+    const y0=Math.floor(tl.y/step)*step, y1=Math.ceil(br.y/step)*step;
+    ctx.beginPath();
+    for(let x=x0;x<=x1+1e-6;x+=step){const a=w2s(x,tl.y),b=w2s(x,br.y);ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);}
+    for(let y=y0;y<=y1+1e-6;y+=step){const a=w2s(tl.x,y),b=w2s(br.x,y);ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);}
+    ctx.stroke();};
+  if(plan.scale>=22) line(0.1,PC.g01,0.5);
+  line(1.0,PC.g1,0.7);
+  line(S,PC.gmod,1.2);
+}
+
+/* ---- KÓTY ---- */
+function tick45(sx,sy){ctx.beginPath();ctx.moveTo(sx-5,sy+5);ctx.lineTo(sx+5,sy-5);ctx.stroke();}
+function dimText(mm,sx,sy,vert){ctx.save();ctx.fillStyle=PC.dim;ctx.font='11px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';
+  ctx.translate(sx,sy); if(vert)ctx.rotate(-Math.PI/2); ctx.fillText(String(Math.round(mm)),0,0); ctx.restore();}
+function dimChainH(x0,x1,step,Y,objY){ // vodorovný řetězec na world y=Y, patky/extension k objY
+  ctx.strokeStyle=PC.dim;ctx.lineWidth=1;
+  const a=w2s(x0,Y), b=w2s(x1,Y); ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke();
+  const ticks=[]; for(let x=x0;x<=x1+1e-6;x+=step)ticks.push(+x.toFixed(3)); if(ticks[ticks.length-1]!==+x1.toFixed(3))ticks.push(+x1.toFixed(3));
+  for(const x of ticks){const s=w2s(x,Y), o=w2s(x,objY);
+    tick45(s.x,s.y);
+    ctx.strokeStyle='rgba(107,100,87,.5)';ctx.beginPath();ctx.moveTo(o.x,o.y);ctx.lineTo(s.x,s.y);ctx.stroke();ctx.strokeStyle=PC.dim;}
+  for(let k=0;k<ticks.length-1;k++){const mid=(ticks[k]+ticks[k+1])/2,s=w2s(mid,Y);dimText((ticks[k+1]-ticks[k])*1000,s.x,s.y-9,false);}
+}
+function dimChainV(y0,y1,step,X,objX){ // svislý řetězec na world x=X
+  ctx.strokeStyle=PC.dim;ctx.lineWidth=1;
+  const a=w2s(X,y0), b=w2s(X,y1); ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke();
+  const ticks=[]; for(let y=y0;y<=y1+1e-6;y+=step)ticks.push(+y.toFixed(3)); if(ticks[ticks.length-1]!==+y1.toFixed(3))ticks.push(+y1.toFixed(3));
+  for(const y of ticks){const s=w2s(X,y), o=w2s(objX,y);
+    tick45(s.x,s.y);
+    ctx.strokeStyle='rgba(107,100,87,.5)';ctx.beginPath();ctx.moveTo(o.x,o.y);ctx.lineTo(s.x,s.y);ctx.stroke();ctx.strokeStyle=PC.dim;}
+  for(let k=0;k<ticks.length-1;k++){const mid=(ticks[k]+ticks[k+1])/2,s=w2s(X,mid);dimText((ticks[k+1]-ticks[k])*1000,s.x-9,s.y,true);}
+}
+function drawDims(){ if(!state.dims||state.cells.size===0)return;
+  const b=planBounds(), off1=CONFIG.wall.overhang+0.35, off2=off1+0.75;
+  // vodorovné řetězce dole: po modulech + celkový
+  dimChainH(b.minx,b.maxx,S, b.maxy+off1, b.maxy);
+  if(b.ci1-b.ci0>1){const a=w2s(b.minx,b.maxy+off2),c=w2s(b.maxx,b.maxy+off2);
+    ctx.strokeStyle=PC.dim;ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(c.x,c.y);ctx.stroke();
+    tick45(a.x,a.y);tick45(c.x,c.y);dimText((b.maxx-b.minx)*1000,(a.x+c.x)/2,a.y-9,false);}
+  // svislé řetězce vlevo
+  dimChainV(b.miny,b.maxy,S, b.minx-off1, b.minx);
+  if(b.cj1-b.cj0>1){const a=w2s(b.minx-off2,b.miny),c=w2s(b.minx-off2,b.maxy);
+    ctx.strokeStyle=PC.dim;ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(c.x,c.y);ctx.stroke();
+    tick45(a.x,a.y);tick45(c.x,c.y);dimText((b.maxy-b.miny)*1000,a.x-9,(a.y+c.y)/2,true);}
+}
+
+function drawHUD(){
+  const px=plan.scale; ctx.strokeStyle=PC.txt;ctx.fillStyle=PC.txt;ctx.lineWidth=1.4;ctx.font='12px sans-serif';ctx.textAlign='left';ctx.textBaseline='alphabetic';
+  const bx=20,by=planCanvas.clientHeight-26;
+  ctx.beginPath();ctx.moveTo(bx,by);ctx.lineTo(bx+px,by);ctx.moveTo(bx,by-4);ctx.lineTo(bx,by+4);ctx.moveTo(bx+px,by-4);ctx.lineTo(bx+px,by+4);ctx.stroke();
+  ctx.fillText('1 m',bx+px+8,by+4);
+  ctx.fillText('PŮDORYSNÝ ŘEZ +1,000 · rastr 0,1 m · kóty v mm',bx,28);
+}
+function drawPreview(){
+  if(!hoverW) return;
+  const sx=snap(hoverW.x), sy=snap(hoverW.y), s=w2s(sx,sy);
+  ctx.strokeStyle=PC.accent;ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(s.x-7,s.y);ctx.lineTo(s.x+7,s.y);ctx.moveTo(s.x,s.y-7);ctx.lineTo(s.x,s.y+7);ctx.stroke();
+  if(state.tool==='partition'&&partStart){let p2={x:sx,y:sy}; p2=straighten(partStart,p2);
+    const a=w2s(partStart.x,partStart.y),b=w2s(p2.x,p2.y);
+    ctx.strokeStyle=PC.accent;ctx.lineWidth=CONFIG.partition.thickness*plan.scale;ctx.lineCap='round';
+    ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke();ctx.lineCap='butt';
+    const L=Math.hypot(p2.x-partStart.x,p2.y-partStart.y);
+    ctx.fillStyle=PC.txt;ctx.font='12px sans-serif';ctx.fillText(Math.round(L*1000)+' mm',(a.x+b.x)/2+6,(a.y+b.y)/2-6);}
+  if(state.tool==='furniture'){const {w,d}=FURN[state.furnType];
+    ctx.save();ctx.translate(s.x,s.y);ctx.scale(plan.scale,plan.scale);ctx.globalAlpha=0.5;ctx.strokeStyle=PC.furn;ctx.lineWidth=1.3/plan.scale;
+    ctx.strokeRect(-w/2,-d/2,w,d);ctx.globalAlpha=1;ctx.restore();}
+}
+function drawPlan(){
+  const w=planCanvas.clientWidth,h=planCanvas.clientHeight;
+  ctx.setTransform(window.devicePixelRatio,0,0,window.devicePixelRatio,0,0);
+  ctx.clearRect(0,0,w,h); ctx.fillStyle=PC.bg; ctx.fillRect(0,0,w,h);
+  drawGridPlan();
+  ctx.fillStyle='rgba(196,154,94,.06)';
+  for(const c of state.cells){const[i,j]=c.split(',').map(Number);const s=w2s(i*S,j*S);ctx.fillRect(s.x,s.y,S*plan.scale,S*plan.scale);}
+  lastTopo.ext.forEach(drawExtWall);
+  state.partitions.forEach(drawPartition);
+  drawCols();
+  state.furniture.forEach(drawFurn);
+  drawDims();
+  drawPreview(); drawHUD();
+}
+
+/* plan geom utils */
+function pointSeg(px,py,x1,y1,x2,y2){const dx=x2-x1,dy=y2-y1,L2=dx*dx+dy*dy||1e-9;
+  let t=((px-x1)*dx+(py-y1)*dy)/L2; t=Math.max(0,Math.min(1,t));
+  const cx=x1+t*dx, cy=y1+t*dy; return {dist:Math.hypot(px-cx,py-cy),t};}
+function pointInRot(px,py,cx,cy,w,d,rotDeg){const a=-rotDeg*Math.PI/180;
+  const dx=px-cx,dy=py-cy; const lx=dx*Math.cos(a)-dy*Math.sin(a), ly=dx*Math.sin(a)+dy*Math.cos(a);
+  return Math.abs(lx)<=w/2 && Math.abs(ly)<=d/2;}
+function tol(){return Math.max(0.18, 9/plan.scale);}
+function nearestExtEdge(p,onlyWithOpening){let best=null,bd=tol()+CONFIG.wall.thickness/2;
+  for(const rec of lastTopo.ext){if(onlyWithOpening&&!state.edges.has(rec.k))continue;
+    const sg=edgeSeg(rec.e);const r=pointSeg(p.x,p.y,sg.x1,sg.y1,sg.x2,sg.y2);
+    if(r.dist<bd){bd=r.dist;best=rec;}} return best;}
+function nearestPart(p){let bi=-1,bd=tol()+CONFIG.partition.thickness/2;
+  state.partitions.forEach((q,i)=>{const r=pointSeg(p.x,p.y,q.x1,q.y1,q.x2,q.y2);if(r.dist<bd){bd=r.dist;bi=i;}});return bi;}
+function nearestFurn(p){for(let i=state.furniture.length-1;i>=0;i--){const f=state.furniture[i];
+  if(pointInRot(p.x,p.y,f.x,f.y,FURN[f.type].w,FURN[f.type].d,f.rot))return i;}return -1;}
+function straighten(p1,p2){const dx=p2.x-p1.x,dy=p2.y-p1.y,L=Math.hypot(dx,dy)||1;
+  if(Math.abs(dx)/L<0.13)return {x:p1.x,y:p2.y}; if(Math.abs(dy)/L<0.13)return {x:p2.x,y:p1.y}; return p2;}
+
+/* plan click akce */
+function planClick(p){
+  if(state.tool==='module'){toggleCell(Math.floor(p.x/S),Math.floor(p.y/S));}
+  else if(state.tool==='door'){const rec=nearestExtEdge(p,false);
+    if(rec){state.edges.set(rec.k,{kind:'door',v:state.doorType,off:0});selType='edge';selIndex=rec.k;buildHouse();renderInspector();return;}
+    const pi=nearestPart(p); if(pi>=0){state.partitions[pi].door={v:state.doorType};buildHouse();}}
+  else if(state.tool==='window'){const rec=nearestExtEdge(p,false);if(rec){state.edges.set(rec.k,{kind:'window',v:state.windowType,off:0});selType='edge';selIndex=rec.k;buildHouse();renderInspector();}}
+  else if(state.tool==='partition'){const sp={x:snap(p.x),y:snap(p.y)};
+    if(!partStart)partStart=sp; else{let e2=straighten(partStart,sp);e2={x:snap(e2.x),y:snap(e2.y)};
+      if(Math.hypot(e2.x-partStart.x,e2.y-partStart.y)>=0.1){state.partitions.push({x1:partStart.x,y1:partStart.y,x2:e2.x,y2:e2.y});buildHouse();}
+      partStart=null;}}
+  else if(state.tool==='furniture'){state.furniture.push({type:state.furnType,x:snap(p.x),y:snap(p.y),rot:0});
+    selType='furn';selIndex=state.furniture.length-1;buildHouse();renderInspector();}
+  else if(state.tool==='erase'){const fi=nearestFurn(p);if(fi>=0){state.furniture.splice(fi,1);clearSel();buildHouse();return;}
+    const pi=nearestPart(p);if(pi>=0){state.partitions.splice(pi,1);clearSel();buildHouse();return;}
+    const rec=nearestExtEdge(p,true);if(rec){state.edges.delete(rec.k);clearSel();buildHouse();}}
+}
+function clearSel(){selType=null;selIndex=-1;renderInspector();}
+
+planCanvas.addEventListener('pointerdown',e=>{planCanvas.setPointerCapture(e.pointerId);pmoved=0;
+  const p=planEvtW(e);
+  if(e.button===2||e.shiftKey){panStart={x:e.clientX,y:e.clientY,ox:plan.ox,oy:plan.oy};return;}
+  if(state.tool==='select'){const fi=nearestFurn(p);
+    if(fi>=0){selType='furn';selIndex=fi;planDrag={i:fi};dragOff={dx:state.furniture[fi].x-p.x,dy:state.furniture[fi].y-p.y};renderInspector();return;}
+    const pi=nearestPart(p); if(pi>=0){selType='part';selIndex=pi;renderInspector();return;}
+    const rec=nearestExtEdge(p,true); if(rec){selType='edge';selIndex=rec.k;renderInspector();return;}
+    clearSel(); panStart={x:e.clientX,y:e.clientY,ox:plan.ox,oy:plan.oy}; return;}
+});
+planCanvas.addEventListener('pointermove',e=>{const p=planEvtW(e);hoverW=p;
+  if(panStart){plan.ox=panStart.ox+(e.clientX-panStart.x);plan.oy=panStart.oy+(e.clientY-panStart.y);return;}
+  if(planDrag){pmoved+=5;const f=state.furniture[planDrag.i];f.x=snap(p.x+dragOff.dx);f.y=snap(p.y+dragOff.dy);buildHouse();return;}
+});
+planCanvas.addEventListener('pointerup',e=>{
+  if(panStart){panStart=null;return;}
+  if(planDrag){planDrag=null;buildHouse();renderInspector();return;}
+  if(pmoved>6)return;
+  planClick(planEvtW(e));
+});
+planCanvas.addEventListener('contextmenu',e=>e.preventDefault());
+planCanvas.addEventListener('wheel',e=>{e.preventDefault();const r=planCanvas.getBoundingClientRect();
+  const mx=e.clientX-r.left,my=e.clientY-r.top,wp=s2w(mx,my);
+  plan.scale=Math.max(8,Math.min(160,plan.scale*(1-Math.sign(e.deltaY)*0.12)));
+  plan.ox=mx-wp.x*plan.scale;plan.oy=my-wp.y*plan.scale;},{passive:false});
+window.addEventListener('keydown',e=>{ if(mode!=='plan')return;
+  if(e.key==='Escape'){partStart=null;clearSel();}
+  if((e.key==='Delete'||e.key==='Backspace')){ if(selType==='furn'&&selIndex>=0){state.furniture.splice(selIndex,1);clearSel();buildHouse();}
+    else if(selType==='part'&&selIndex>=0){state.partitions.splice(selIndex,1);clearSel();buildHouse();}
+    else if(selType==='edge'&&selIndex){state.edges.delete(selIndex);clearSel();buildHouse();}}
+  if(selType==='furn'&&selIndex>=0){const f=state.furniture[selIndex];
+    if(e.key==='r'||e.key==='R'){f.rot=(f.rot+90)%360;buildHouse();renderInspector();}
+    if(e.key==='['){f.rot=(f.rot-15+360)%360;buildHouse();renderInspector();} if(e.key===']'){f.rot=(f.rot+15)%360;buildHouse();renderInspector();}}
+});
+
+/* ---- INSPEKTOR (číselná editace + otáčení) ---- */
+function inputRow(label,id,val,step,min,max){
+  return `<div class="insp-row"><span>${label}</span><input type="number" id="${id}" value="${val}" step="${step}"${min!==undefined?` min="${min}"`:''}${max!==undefined?` max="${max}"`:''}></div>`;
+}
+function renderInspector(){
+  const box=document.getElementById('inspector'), body=document.getElementById('inspBody'), title=document.getElementById('inspTitle');
+  if(mode!=='plan'||selType===null||selIndex===-1||selIndex===null){ box.style.display='none'; return; }
+  box.style.display='block';
+  if(selType==='furn'){const f=state.furniture[selIndex]; title.textContent=FURN[f.type].label;
+    body.innerHTML = inputRow('Poloha X (m)','iX',f.x.toFixed(2),0.1)+inputRow('Poloha Y (m)','iY',f.y.toFixed(2),0.1)
+      +inputRow('Otočení (°)','iR',f.rot,15,0,360)+`<button class="del" id="iDel">Smazat prvek</button>`;
+    bindNum('iX',v=>{f.x=snap(v);}); bindNum('iY',v=>{f.y=snap(v);}); bindNum('iR',v=>{f.rot=((Math.round(v/15)*15)%360+360)%360;});
+    document.getElementById('iDel').onclick=()=>{state.furniture.splice(selIndex,1);clearSel();buildHouse();};
+  }
+  else if(selType==='part'){const p=state.partitions[selIndex];
+    const dx=p.x2-p.x1,dy=p.y2-p.y1,L=Math.hypot(dx,dy),ang=Math.atan2(dy,dx)*180/Math.PI;
+    title.textContent='Příčka';
+    body.innerHTML = inputRow('Délka (m)','iL',L.toFixed(2),0.1,0.2)+inputRow('Úhel (°, 0=vodorovně)','iA',Math.round(ang),5)
+      +`<div class="insp-row"><span>Dveře</span><button id="iPD" style="width:96px;padding:6px">${p.door?'Odebrat':'Vložit'}</button></div>`
+      +`<button class="del" id="iDel">Smazat příčku</button>`;
+    const reb=(nL,nAdeg)=>{const cx=(p.x1+p.x2)/2,cy=(p.y1+p.y2)/2,a=nAdeg*Math.PI/180,hx=Math.cos(a)*nL/2,hy=Math.sin(a)*nL/2;
+      p.x1=snap(cx-hx);p.y1=snap(cy-hy);p.x2=snap(cx+hx);p.y2=snap(cy+hy);buildHouse();renderInspector();};
+    bindNum('iL',v=>reb(Math.max(0.2,v),ang),true); bindNum('iA',v=>reb(L,v),true);
+    document.getElementById('iPD').onclick=()=>{p.door=p.door?undefined:{v:state.doorType};buildHouse();renderInspector();};
+    document.getElementById('iDel').onclick=()=>{state.partitions.splice(selIndex,1);clearSel();buildHouse();};
+  }
+  else if(selType==='edge'){const v=state.edges.get(selIndex); if(!v){clearSel();return;}
+    const dz=(v.kind==='door')?(DOORS[v.v]||DOORS.single):(WINDOWS[v.v]||WINDOWS.standard);
+    const w=Math.min(dz.w,S-0.2), lim=Math.max(0,S/2-w/2), c=openingCenter(v.off,w);
+    title.textContent=(v.kind==='door'?'Dveře — ':'Okno — ')+dz.label;
+    body.innerHTML = `<div class="insp-row"><span>Šířka</span><span style="color:var(--txt)">${Math.round(dz.w*1000)} mm</span></div>`
+      + inputRow('Posun od středu (m)','iOff',c.toFixed(2),0.1,(-lim).toFixed(2),lim.toFixed(2))
+      + `<div class="insp-row"><span style="font-size:11px">Rozsah ±${lim.toFixed(2)} m</span><span></span></div>`
+      + `<button class="del" id="iDel">Odebrat otvor</button>`;
+    bindNum('iOff',val=>{v.off=clamp(val,-lim,lim);},true);
+    document.getElementById('iDel').onclick=()=>{state.edges.delete(selIndex);clearSel();buildHouse();};
+  }
+}
+function bindNum(id,apply,rerender){const el=document.getElementById(id); if(!el)return;
+  el.addEventListener('change',()=>{const v=parseFloat(el.value); if(isNaN(v))return; apply(v); buildHouse(); if(rerender)renderInspector();});}
+
+/* ===================== PŘEDLOHY / EXPORT ===================== */
+const PRESETS={studio:[[0,0]],linka:[[0,0],[1,0]],paralel3:[[0,0],[1,0],[2,0]],L3:[[0,0],[0,1],[1,1]],
+  kompakt4:[[0,0],[1,0],[0,1],[1,1]],kriz:[[1,0],[0,1],[1,1],[2,1],[1,2]],
+  U5:[[0,0],[0,1],[0,2],[1,2],[1,0]],T4:[[0,0],[1,0],[2,0],[1,1]],
+  atrium:[[0,0],[1,0],[2,0],[0,1],[2,1],[0,2],[1,2],[2,2]]};
+function loadPreset(name){state.cells=new Set(PRESETS[name].map(([i,j])=>i+','+j));
+  state.edges.clear();state.partitions=[];state.furniture=[];partStart=null;clearSel();
+  plan.fitted=false; buildHouse(); centerTarget(); if(mode==='plan')planFit();}
+function centerTarget(){if(state.cells.size===0){cam.target.set(0,1.2,0);updateCamera();return;}
+  let sx=0,sz=0,n=0;for(const c of state.cells){const[i,j]=c.split(',').map(Number);sx+=i*S+S/2;sz+=j*S+S/2;n++;}
+  cam.target.set(sx/n,1.2,sz/n);cam.radius=Math.max(20,Math.min(75,9+n*4.5));updateCamera();}
+
+function exportJSON(){const cells=[...state.cells].map(c=>c.split(',').map(Number));
+  const mi=cells.length?Math.min(...cells.map(c=>c[0])):0, mj=cells.length?Math.min(...cells.map(c=>c[1])):0;
+  const ox=mi*S, oy=mj*S;
+  return JSON.stringify({app:'unityhouses-modul',version:3,module:{size:CONFIG.grid.cell,height:CONFIG.grid.height},overhang:CONFIG.wall.overhang,
+    cells:cells.map(([i,j])=>[i-mi,j-mj]),
+    openings:[...state.edges].map(([k,v])=>{const[o,i,j]=k.split(':');return {o,i:+i-mi,j:+j-mj,kind:v.kind,v:v.v,off:v.off||0};}),
+    partitions:state.partitions.map(p=>({x1:+(p.x1-ox).toFixed(2),y1:+(p.y1-oy).toFixed(2),x2:+(p.x2-ox).toFixed(2),y2:+(p.y2-oy).toFixed(2),door:p.door||null})),
+    furniture:state.furniture.map(f=>({type:f.type,x:+(f.x-ox).toFixed(2),y:+(f.y-oy).toFixed(2),rot:f.rot}))
+  },null,2);}
+function importData(d){if(!d||!Array.isArray(d.cells)){alert('Neplatný JSON.');return;}
+  if(d.module){CONFIG.grid.cell=d.module.size||S;CONFIG.grid.height=d.module.height||H;S=CONFIG.grid.cell;H=CONFIG.grid.height;}
+  state.cells=new Set(d.cells.map(([i,j])=>i+','+j));
+  state.edges=new Map();(d.openings||[]).forEach(o=>state.edges.set(o.o+':'+o.i+':'+o.j,{kind:o.kind,v:o.v,off:o.off||0}));
+  state.partitions=(d.partitions||[]).map(p=>({x1:p.x1,y1:p.y1,x2:p.x2,y2:p.y2,door:p.door||undefined}));
+  state.furniture=(d.furniture||[]).map(f=>({type:f.type,x:f.x,y:f.y,rot:f.rot||0}));
+  clearSel(); plan.fitted=false; buildHouse(); centerTarget(); if(mode==='plan')planFit();}
+
+/* ===================== UI ===================== */
+const toolHints={
+  module:'Klik na plochu přidá/ubere modul 4,1 m.',
+  door:'Klik na vnější stěnu (nebo na příčku) vloží dveře. Pak je v půdorysu vyber nástrojem Výběr a zadej posun číslem.',
+  window:'Klik na vnější stěnu vloží okno. Posun nastavíš číselně přes Výběr.',
+  partition:'1. klik = začátek, 2. klik = konec. Rastr 0,1 m, téměř ortho se narovná. Délku/úhel pak upravíš přes Výběr. Esc zruší.',
+  select:'Klik na prvek (nábytek / příčka / otvor) → editace hodnotami v panelu. Nábytek: tažení posune, R = 90°, [ ] = ±15°. Posun plátna: tažení prázdna nebo pravé tlačítko.',
+  erase:'Klik smaže nábytek / příčku / otvor pod kurzorem.'
+};
+function setToolHint(){document.getElementById('toolHint').textContent=toolHints[state.tool]||'';}
+function refreshToolButtons(){
+  document.querySelectorAll('[data-modes]').forEach(b=>{
+    const ok=b.dataset.modes.split(',').includes(mode);
+    b.classList.toggle('disabled',!ok);});
+}
+function setActiveTool(t){state.tool=t;
+  document.querySelectorAll('button.tool').forEach(x=>x.classList.toggle('active',x.dataset.tool===t));
+  document.querySelectorAll('button.furn').forEach(x=>x.classList.remove('active'));
+  document.getElementById('ovTool').textContent = t==='furniture'?('Nábytek: '+FURN[state.furnType].label):({module:'Modul',door:'Dveře',window:'Okno',partition:'Příčka',select:'Výběr',erase:'Guma'}[t]);
+  setToolHint(); hoverMesh.visible=false;
+  if(t!=='select') clearSel();
+}
+
+document.querySelectorAll('button.tool').forEach(b=>b.addEventListener('click',()=>{if(b.classList.contains('disabled'))return;setActiveTool(b.dataset.tool);}));
+document.querySelectorAll('button.furn').forEach(b=>b.addEventListener('click',()=>{if(b.classList.contains('disabled'))return;
+  state.furnType=b.dataset.furn;state.tool='furniture';clearSel();
+  document.querySelectorAll('button.tool').forEach(x=>x.classList.remove('active'));
+  document.querySelectorAll('button.furn').forEach(x=>x.classList.toggle('active',x===b));
+  document.getElementById('ovTool').textContent='Nábytek: '+FURN[state.furnType].label;setToolHint();}));
+document.querySelectorAll('button.dtype').forEach(b=>b.addEventListener('click',()=>{state.doorType=b.dataset.dtype;
+  document.querySelectorAll('button.dtype').forEach(x=>x.classList.toggle('active',x===b));}));
+document.querySelectorAll('button.wtype').forEach(b=>b.addEventListener('click',()=>{state.windowType=b.dataset.wtype;
+  document.querySelectorAll('button.wtype').forEach(x=>x.classList.toggle('active',x===b));}));
+document.querySelectorAll('button[data-preset]').forEach(b=>b.addEventListener('click',()=>loadPreset(b.dataset.preset)));
+
+function setMode(m){mode=m;
+  document.getElementById('m3d').classList.toggle('active',m==='3d');
+  document.getElementById('mplan').classList.toggle('active',m==='plan');
+  document.getElementById('ovMode').textContent = m==='3d'?'3D':'Půdorys';
+  document.getElementById('overlay').classList.toggle('lite',m==='plan');
+  canvas.style.display = m==='3d'?'block':'none';
+  planCanvas.style.display = m==='plan'?'block':'none';
+  refreshToolButtons();
+  if(m==='3d'){ clearSel(); }
+  if(m==='plan'){ if(!plan.fitted)planFit(); resizePlan(); }
+  const allowed = state.tool==='furniture' ? (m==='plan') : (['module','door','window','erase'].includes(state.tool) || (m==='plan'));
+  if(!allowed) setActiveTool('module'); else setToolHint();
+  renderInspector();
+}
+document.getElementById('m3d').addEventListener('click',()=>setMode('3d'));
+document.getElementById('mplan').addEventListener('click',()=>setMode('plan'));
+
+document.getElementById('viewPlan').addEventListener('click',()=>{cam.phi=0.08;updateCamera();});
+document.getElementById('viewIso').addEventListener('click',()=>{cam.phi=Math.PI*0.34;cam.theta=Math.PI*0.28;updateCamera();});
+document.getElementById('roofoff').addEventListener('change',e=>{state.roofOff=e.target.checked;buildHouse();});
+document.getElementById('dims').addEventListener('change',e=>{state.dims=e.target.checked;});
+document.getElementById('light').addEventListener('input',e=>{dir.intensity=parseFloat(e.target.value);});
+document.getElementById('grid').addEventListener('change',e=>{gh.visible=e.target.checked;});
+document.getElementById('shadow').addEventListener('change',e=>{dir.castShadow=e.target.checked;});
+document.getElementById('white').addEventListener('change',e=>{whiteMode=e.target.checked;
+  scene.background=new THREE.Color(whiteMode?0xdedcd6:0x15161a);hemi.intensity=whiteMode?0.85:0.55;buildHouse();});
+document.getElementById('clear').addEventListener('click',()=>{state.cells.clear();state.edges.clear();state.partitions=[];state.furniture=[];partStart=null;clearSel();plan.fitted=false;buildHouse();centerTarget();if(mode==='plan')planFit();});
+document.getElementById('copy').addEventListener('click',async()=>{try{await navigator.clipboard.writeText(exportJSON());flash('copy','Zkopírováno ✓');}catch{prompt('Zkopíruj JSON:',exportJSON());}});
+document.getElementById('download').addEventListener('click',()=>{const b=new Blob([exportJSON()],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='unityhouses-dum.json';a.click();URL.revokeObjectURL(a.href);});
+document.getElementById('load').addEventListener('click',()=>document.getElementById('file').click());
+document.getElementById('file').addEventListener('change',e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();
+  r.onload=()=>{try{importData(JSON.parse(r.result));}catch{alert('Soubor nelze načíst.');}};r.readAsText(f);e.target.value='';});
+function flash(id,msg){const b=document.getElementById(id),o=b.textContent;b.textContent=msg;setTimeout(()=>b.textContent=o,1100);}
+function updateStats(){const n=state.cells.size;
+  document.getElementById('stat').textContent=`Moduly: ${n} · ${(n*S*S).toFixed(1)} m² · příčky: ${state.partitions.length} · nábytek: ${state.furniture.length}`;}
+
+/* ---- ŽIVÁ KALKULACE CENY (sdílený ceník + model) ---- */
+function currentData(){ try{ return JSON.parse(exportJSON()); }catch(_){ return {cells:[]}; } }
+const PR_LAB={ okna:{small:'Malé',standard:'Standard',french:'Francouz.'}, dvere:{single:'Jednokřídlé',double:'Dvoukřídlé',sliding:'Posuvné'} };
+function prow(n,v){ return `<div class="prow"><span class="pn">${n}</span><span class="pv">${v}</span></div>`; }
+function psub(t){ return `<div class="prow sub"><span class="pn">${t}</span></div>`; }
+function renderPrice(){
+  const body=document.getElementById('priceBody');
+  if(!body) return;
+  if(!window.UH_MODULE||!window.UH_PRICING){ body.innerHTML='<div class="prow"><span class="pn">Ceník se nenačetl</span><span class="pv">—</span></div>'; return; }
+  const P=window.UH_PRICING, F=window.UH_FMT, r=UH_MODULE.price(currentData(),P.modul), m=r.metrics;
+  if(m.moduly===0){ body.innerHTML='<div class="prow"><span class="pn">Zatím prázdný návrh</span><span class="pv">—</span></div>'; return; }
+  let h='';
+  h+=prow(`Plocha · ${m.moduly}× modul`, F.kc(r.plocha));
+  h+=psub(`${F.m2(m.plocha)} × ${F.kc(P.modul.cenaM2)}/m²`);
+  if(r.okna>0){ h+=prow('Okna', F.kc(r.okna));
+    r.rozpisOkna.forEach(o=>h+=psub(`${o.ks}× ${PR_LAB.okna[o.typ]||o.typ} · ${F.kc(o.jc)}/ks`)); }
+  if(r.dvere>0){ h+=prow('Dveře', F.kc(r.dvere));
+    r.rozpisDvere.forEach(o=>h+=psub(`${o.ks}× ${PR_LAB.dvere[o.typ]||o.typ} · ${F.kc(o.jc)}/ks`)); }
+  if(r.pricky>0){ h+=prow('Příčky', F.kc(r.pricky));
+    h+=psub(`${F.bm(m.prickyBm)} × ${F.kc(P.modul.cenaPrickaBm)}/bm`); }
+  const dph=r.celkem*P.dphSazba, gross=r.celkem+dph;
+  h+='<div class="pline"></div>';
+  h+=`<div class="ptot"><span class="pn">Cena bez DPH</span><span class="pv">${F.kc(r.celkem)}</span></div>`;
+  h+=`<div class="pgross"><span>DPH ${Math.round(P.dphSazba*100)} %: ${F.kc(dph)}</span><span>s DPH: <b>${F.kc(gross)}</b></span></div>`;
+  body.innerHTML=h;
+}
+
+/* ===================== RESIZE + LOOP ===================== */
+function resize3D(){const w=viewport.clientWidth,h=viewport.clientHeight;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();}
+function resizePlan(){const w=viewport.clientWidth,h=viewport.clientHeight,dpr=window.devicePixelRatio;
+  planCanvas.width=w*dpr;planCanvas.height=h*dpr;planCanvas.style.width=w+'px';planCanvas.style.height=h+'px';}
+window.addEventListener('resize',()=>{resize3D();resizePlan();if(mode==='plan'&&!plan.fitted)planFit();});
+function loop(){requestAnimationFrame(loop); if(mode==='3d')renderer.render(scene,camera); else drawPlan();}
+
+/* ===================== START ===================== */
+resize3D(); resizePlan();
+loadPreset('kompakt4');
+updateCamera(); setActiveTool('module'); refreshToolButtons();
+loop();
+</script>
+</body>
+</html>
