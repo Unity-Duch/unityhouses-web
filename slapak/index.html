@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Šlapák se přestěhoval</title>
+<link rel="canonical" href="https://www.unitycraft.cz/slapak/">
+<meta http-equiv="refresh" content="3; url=https://www.unitycraft.cz/slapak/">
+<style>body{font:18px/1.5 system-ui,sans-serif;margin:20vh auto;max-width:30em;padding:0 1em;text-align:center}</style>
+</head>
+<body>
+<p>Hra Šlapák je teď na adrese <a href="https://www.unitycraft.cz/slapak/">www.unitycraft.cz/slapak</a>.</p>
+<script>
+// smazat kopii hry, kterou si prohlížeč uložil na téhle staré adrese, a přejít na novou
+(async () => {
+  try {
+    for (const r of await navigator.serviceWorker.getRegistrations()) if (new URL(r.scope).pathname.startsWith('/slapak')) await r.unregister();
+    await caches.delete('slapak');
+  } catch (e) { }
+  location.replace('https://www.unitycraft.cz/slapak/');
+})();
+</script>
+</body>
+</html>
